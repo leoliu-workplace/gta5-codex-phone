@@ -1,0 +1,11 @@
+
+# Windows x64, Python 3.10-3.12. The ICE/DTLS packages match the tested WebRTC stack.
+aiortc==1.15.0
+av==17.1.0
+numpy==2.2.6
+sounddevice==0.5.6
+aioice==0.10.2
+cryptography==50.0.2
+dnspython==2.8.0
+pylibsrtp==1.0.0
+pyopenssl==26.4.0

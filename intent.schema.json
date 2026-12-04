@@ -1,0 +1,289 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "action",
+    "model",
+    "color",
+    "hour",
+    "minute",
+    "text",
+    "value",
+    "index",
+    "enabled",
+    "x",
+    "y",
+    "z",
+    "plate_text",
+    "vehicle_god",
+    "engine_max",
+    "suspension_max",
+    "performance_max",
+    "reply",
+    "target",
+    "npc_ref",
+    "car_ref",
+    "trip_ref",
+    "remember_as"
+  ],
+  "properties": {
+    "action": {
+      "type": "string",
+      "enum": [
+        "status",
+        "drift_assist",
+        "drift_assist_status",
+        "end",
+        "script_reload",
+        "script_reload_status",
+        "cheat",
+        "explode_vehicles",
+        "spawn",
+        "spawn_random",
+        "color",
+        "plate",
+        "repair",
+        "wash",
+        "flip",
+        "vehicle_god",
+        "engine",
+        "lock",
+        "siren",
+        "vehicle_doors",
+        "vehicle_lights",
+        "vehicle_info",
+        "vehicle_mod",
+        "vehicle_toggle_mod",
+        "vehicle_max",
+        "livery",
+        "wheel_type",
+        "window_tint",
+        "vehicle_neon",
+        "vehicle_style_color",
+        "vehicle_speed",
+        "seat",
+        "money",
+        "god",
+        "heal",
+        "armor",
+        "wanted",
+        "never_wanted",
+        "visibility",
+        "ragdoll",
+        "unlimited_stamina",
+        "unlimited_ability",
+        "super_jump",
+        "fast_run",
+        "fast_swim",
+        "vision",
+        "player_model",
+        "clothing",
+        "clothing_info",
+        "prop_clothing",
+        "time",
+        "time_freeze",
+        "time_scale",
+        "weather",
+        "weather_release",
+        "blackout",
+        "wind",
+        "traffic",
+        "pedestrians",
+        "hud",
+        "teleport",
+        "location",
+        "autopilot_start",
+        "autopilot_stop",
+        "autopilot_status",
+        "autopilot_speed",
+        "radio",
+        "ped_spawn",
+        "bodyguard",
+        "dismiss_peds",
+        "object_spawn",
+        "object_clone",
+        "object_visible",
+        "object_freeze",
+        "object_move",
+        "object_delete",
+        "animation",
+        "animation_stop",
+        "weapon_give",
+        "weapon_ammo",
+        "weapon_remove",
+        "infinite_ammo",
+        "npc_select",
+        "npc_status",
+        "npc_companion",
+        "npc_task",
+        "npc_option",
+        "npc_animation",
+        "player_option",
+        "vehicle_option",
+        "vehicle_power",
+        "vehicle_cruise",
+        "mission_status",
+        "waypoint",
+        "time_mode",
+        "time_weekday",
+        "object_transform",
+        "weapon_option",
+        "preset_save",
+        "preset_list",
+        "preset_load",
+        "teleport_slot",
+        "doom_event",
+        "doom_duel",
+        "doom_status",
+        "reply",
+        "guard_status",
+        "guard_weapon",
+        "guard_option",
+        "guard_task",
+        "weapon_all",
+        "trainer_overlay",
+        "f3_config",
+        "autopilot_wait",
+        "world_effect",
+        "walk_style",
+        "object_select"
+      ]
+    },
+    "model": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "color": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "hour": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "minute": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "text": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "value": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "index": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "enabled": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "x": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "y": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "z": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "plate_text": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "vehicle_god": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "engine_max": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "suspension_max": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "performance_max": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "reply": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "target": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "npc_ref": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "同通电话中的 NPC 别名，如 last_npc 或 companion。桌面直连时可填已验证游戏编号。"
+    },
+    "car_ref": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "本通电话中的车辆别名，如 last_car；只用于要锁定同一台车的动作。"
+    },
+    "trip_ref": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "本通电话中的行程别名，如 last_trip；用于 autopilot_wait。"
+    },
+    "remember_as": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "只用于电话中的新召唤对象或自动驾驶动作，按玩家指代设置唯一英文别名，便于多对象流程。"
+    }
+  }
+}

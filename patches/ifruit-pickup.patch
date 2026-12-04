@@ -1,0 +1,119 @@
+diff --git a/iFruit Jailbreak/appContacts.cs b/iFruit Jailbreak/appContacts.cs
+index 7b3312d..3ca5e55 100644
+--- a/iFruit Jailbreak/appContacts.cs	
++++ b/iFruit Jailbreak/appContacts.cs	
+@@ -296,6 +296,24 @@ namespace iFruitJailbreak
+         // reports BUSY, because no live script paints or answers it. So the
+         // sweep has to keep running, not just fire once at startup - back
+         // then a second script was often still alive and holding the flag.
++        private static readonly Dictionary<int, Func<bool>> _pickupGates = new Dictionary<int, Func<bool>>();
++
++        public static void SetPickupGate(int slot, Func<bool> ready)
++        {
++            if (ready == null)
++                _pickupGates.Remove(slot);
++            else if (Exists(slot))
++                _pickupGates[slot] = ready;
++        }
++
++        private static bool CanPickUp()
++        {
++            Func<bool> gate;
++            return _pickupGates.TryGetValue(_activeSlot, out gate)
++                ? gate()
++                : Game.GameTime >= _connectAtGameTime;
++        }
++
+         private static int _nextOrphanSweepTime;
+         private const int OrphanSweepIntervalMs = 2000;
+ 
+@@ -363,7 +381,7 @@ namespace iFruitJailbreak
+ 
+                     MaintainRingSound();
+ 
+-                    if (Game.GameTime >= _connectAtGameTime)
++                    if (CanPickUp())
+                         PickUp();
+                     break;
+ 
+@@ -396,12 +414,13 @@ namespace iFruitJailbreak
+             _phase = CallPhase.Dialing;
+             _connectAtGameTime = Game.GameTime + dialMs;
+ 
+-            if (dialMs > 0)
++            bool gated = _pickupGates.ContainsKey(contact);
++            if (dialMs > 0 || gated)
+                 StartRingSound();
+ 
+             DrawCallScreen(contact, "CELL_211");
+ 
+-            if (dialMs <= 0)
++            if (dialMs <= 0 && !gated)
+                 PickUp();
+         }
+ 
+diff --git a/iFruit Jailbreak/appIncomingCall.cs b/iFruit Jailbreak/appIncomingCall.cs
+index 0c0cf1e..ea87b1b 100644
+--- a/iFruit Jailbreak/appIncomingCall.cs	
++++ b/iFruit Jailbreak/appIncomingCall.cs	
+@@ -53,6 +53,16 @@ namespace iFruitJailbreak
+         private static CallPhase _phase = CallPhase.Idle;
+         private static int _activeSlot = -1;
+         private static int _ringUntilGameTime;
++        private static readonly Dictionary<int, Func<bool>> _answerGates = new Dictionary<int, Func<bool>>();
++        private static bool _answerPending;
++
++        public static void SetAnswerGate(int slot, Func<bool> ready)
++        {
++            if (ready == null)
++                _answerGates.Remove(slot);
++            else
++                _answerGates[slot] = ready;
++        }
+ 
+         private static bool _justAnsweredFlag;
+         private static int _justAnsweredSlot = -1;
+@@ -234,7 +244,9 @@ namespace iFruitJailbreak
+                     // has moved anywhere.
+                     int ringFlag = GlobalVariable.Get(GtaMemory.IncomingCallFlagGlobal).Read<int>();
+ 
+-                    if (ringFlag == GtaMemory.IncomingCallAnswered)
++                    Func<bool> gate;
++                    if (ringFlag == GtaMemory.IncomingCallAnswered &&
++                        !_answerGates.TryGetValue(_activeSlot, out gate))
+                     {
+                         Answer();
+                         break;
+@@ -261,6 +273,16 @@ namespace iFruitJailbreak
+                     if (phoneState == GtaMemory.PhoneStateInCall)
+                         DrawCallScreen(_activeSlot, "CELL_217");
+ 
++                    if (ringFlag == GtaMemory.IncomingCallAnswered || _answerPending)
++                    {
++                        _answerPending = true;
++                        if (!_answerGates.TryGetValue(_activeSlot, out gate) || gate())
++                            Answer();
++                        else if (ringFlag == GtaMemory.IncomingCallAnswered)
++                            GlobalVariable.Get(GtaMemory.IncomingCallFlagGlobal).Write<int>(GtaMemory.IncomingCallRinging);
++                        break;
++                    }
++
+                     if (MissedCallTimeout && Game.GameTime >= _ringUntilGameTime)
+                         Miss();
+                     break;
+@@ -388,6 +410,7 @@ namespace iFruitJailbreak
+             if (GlobalVariable.Get(GtaMemory.PhoneStateGlobal).Read<int>() != GtaMemory.PhoneStateInCall)
+                 GlobalVariable.Get(GtaMemory.PhoneStateGlobal).Write<int>(GtaMemory.PhoneStateInCall);
+ 
++            _answerPending = false;
+             _phase = CallPhase.Connected;
+             _justAnsweredFlag = true;
+             _justAnsweredSlot = _activeSlot;
+@@ -431,6 +454,7 @@ namespace iFruitJailbreak
+ 
+             int finished = _activeSlot;
+ 
++            _answerPending = false;
+             _phase = CallPhase.Idle;
+             _activeSlot = -1;
+ 
