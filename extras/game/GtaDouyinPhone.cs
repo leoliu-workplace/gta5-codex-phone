@@ -9,6 +9,7 @@ using iFruitJailbreak;
 public sealed partial class GtaDouyinPhone : Script
 {
     private readonly bool douyinEnabled, carPlayEnabled, model3Enabled;
+    private readonly string mediaArtwork;
     private readonly string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GtaDouyinPhone");
     private PhoneApp app;
     private DateTime retryAt, gridCheckAt;
@@ -21,6 +22,7 @@ public sealed partial class GtaDouyinPhone : Script
         string gameRoot;
         using (var process = Process.GetCurrentProcess()) gameRoot = Path.GetDirectoryName(process.MainModule.FileName);
         var config = Path.Combine(gameRoot, "scripts", "GtaPhoneMedia.features");
+        mediaArtwork = Path.Combine(gameRoot, "scripts", "GtaPhoneMediaArtwork");
         if (File.Exists(config)) features.UnionWith(File.ReadAllLines(config));
         douyinEnabled = features.Contains("douyin");
         carPlayEnabled = features.Contains("carplay");

@@ -8,7 +8,7 @@ iFruit 原生手机屏幕内播放抖音网页推荐，保留完整视频比例�
 .\bootstrap.ps1 -Mode Install -Extras Douyin
 ```
 
-如同时使用 CarPlay 或 Model 3，在同一个 `-Extras` 中列齐模块。需要 Windows WebView2 Evergreen x64，装不上时从 [微软官网](https://developer.microsoft.com/microsoft-edge/webview2/) 下载 Evergreen Runtime 安装。游戏构建必须为 Legacy 1.0.3889.0。
+可同时选择 CarPlay 或 Model 3，也可分次追加。需要 Windows WebView2 Evergreen x64，装不上时从 [微软官网](https://developer.microsoft.com/microsoft-edge/webview2/) 下载 Evergreen Runtime 安装。游戏构建必须为 Legacy 1.0.3889.0。
 
 ### 挂载游戏手机纹理
 
@@ -32,3 +32,7 @@ iFruit 原生手机屏幕内播放抖音网页推荐，保留完整视频比例�
 `↑` 打开手机，选择「抖音」并确认。播放后按 `↓` 下一个、`↑` 上一个、`Backspace` 返回。视频暂未就绪时可按 Enter 重试。声音走 Windows 当前输出设备。
 
 黑屏先查 `%LOCALAPPDATA%\GtaDouyinPhone\phone.log` 和同目录 `feed.log`。若退回低清兼容输出，先确认专用纹理已挂载。网页要求登录或验证时，用登录窗口按网页操作。抖音网页更新、地区和帐号状态会影响推荐流。
+
+### 沿用本机的加载图
+
+已做过自定义的 iFruit 图标会随原来的 OpenIV 模组资源保留。已有本机加载图时，可把文件命名为 `DouyinPhone.LoadingArtwork.png` 与 `CarPlayPhone.LoadingArtwork.png`，再在安装对应模块时传 `-ArtworkDir 'D:\Path\To\Artwork'`。这样能在新版继续显示原来的加载图和动态圆点。默认版使用文字与加载动画。

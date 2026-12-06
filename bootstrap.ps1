@@ -10,6 +10,8 @@ param(
     [string[]]$Extras,
     [string]$PlayPortRoot,
     [string]$Renderer,
+    [string]$VehicleDlc,
+    [string]$ArtworkDir,
     [switch]$BuildOnly
 )
 
@@ -67,7 +69,7 @@ if ($Mode -eq 'Install') {
     if ($vc.Installed -ne 1 -or $vc.Major -lt 14) {
         Install-Package 'Microsoft.VCRedist.2015+.x64'
     }
-    if (!$BuildOnly -and ($Extras -contains 'Douyin' -or $Extras -contains 'CarPlay')) {
+    if (!$BuildOnly -and ($Extras -contains 'Douyin' -or $Extras -contains 'CarPlay' -or $PlayPortRoot)) {
         Push-Location $PSScriptRoot
         try {
             & $pythonPath -c 'from extras.install import webview_runtime; import sys; sys.exit(not webview_runtime())'
@@ -84,10 +86,12 @@ if ($GameDir) { $arguments += @('--game-dir', $GameDir) }
 if ($Codex -and $Mode -ne 'Launch') { $arguments += @('--codex', $Codex) }
 if ($Extras -and $Mode -ne 'Launch') { $arguments += '--extras'; $arguments += @($Extras | ForEach-Object { $_.ToLowerInvariant() }) }
 if ($PlayPortRoot -and $Mode -ne 'Launch') { $arguments += @('--playport-root', $PlayPortRoot) }
+if ($Renderer -and $Mode -ne 'Launch') { $arguments += @('--renderer', $Renderer) }
 if ($Mode -eq 'Install') {
     if ($ScriptHookZip) { $arguments += @('--script-hook-zip', $ScriptHookZip) }
     if ($BuildOnly) { $arguments += '--build-only' }
-    if ($Renderer) { $arguments += @('--renderer', $Renderer) }
+    if ($VehicleDlc) { $arguments += @('--vehicle-dlc', $VehicleDlc) }
+    if ($ArtworkDir) { $arguments += @('--artwork-dir', $ArtworkDir) }
 }
 if ($Mode -eq 'Doctor') {
     Write-Host "Visual C++ x64 v14 installed: $($vc.Installed -eq 1 -and $vc.Major -ge 14)"

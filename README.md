@@ -32,6 +32,8 @@ Claude Code 自动入口是 [CLAUDE.md](CLAUDE.md)。其他助手也可直接读
 4. **安装车模。** 按 [Model 3](docs/MODEL3.md) 从作者页取得 `24model3` 并挂载，进游戏后坐进这台车。
 5. **启动及验收。** Steam 运行 `.\bootstrap.ps1 -Mode Launch`。Epic、Rockstar 通过各自官方启动器进入 Legacy 故事模式。第一次拨 Codex 问「现在游戏里几点？」再试召车、播放和泊车。[检查与回滚](docs/VERIFY.md)
 
+可以分次选装模块。再次运行 Install 时，安装器会保留此前已启用的模块和接收器、渲染器路径。已安装的本机车模、手机图标和账号状态可继续使用。首次安装请在 Doctor 中分别确认 DLC 文件与清单登记。
+
 可选模块碰到游戏版本不符时会停止安装。原生画面验证基准为 **GTA V Legacy 1.0.3889.0、SHVDN 3.7.0.211**。Codex CLI 使用 App Server v3、WebRTC 和动态工具。整包限单机故事模式。
 
 ## 安装内容与外部依赖

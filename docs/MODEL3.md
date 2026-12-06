@@ -9,6 +9,8 @@
 3. 游戏退出时运行 `.\bootstrap.ps1 -Mode Install -Extras Model3`。需要手机抖音或车机 CarPlay 时同时选择相应模块。车机 CarPlay 和手机 CarPlay 共用 [同一个接收器设置](CARPLAY.md)。
 4. 正常重启 Legacy 故事模式。在电话中说「召唤模型 24model3，让我坐进驾驶位」或用已有生成菜单。坐进车后自动显示驾驶页。
 
+也可以让安装器写入已下载并解压的车包，用 `.\bootstrap.ps1 -Mode Install -VehicleDlc 'D:\Downloads\24model3\dlc.rpf'`。这样会同时启用 Model 3 车机，并把覆盖的车包纳入回滚。随后按第 2 步在 OpenIV 登记。
+
 从 GTA 游戏数据获取行驶方向、路线、附近车流和车灯状态，实时绘制到原车中控。白天和夜晚采用不同显示。游戏中的 FSD 风格辅助驾驶和泊车为单机模拟。
 
 ## 快捷键

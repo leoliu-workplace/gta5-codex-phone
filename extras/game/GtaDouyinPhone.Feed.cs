@@ -276,7 +276,9 @@ public sealed partial class GtaDouyinPhone
     {
         try
         {
-            using (var asset = typeof(GtaDouyinPhone).Assembly.GetManifestResourceStream(resource))
+            string path = Path.Combine(mediaArtwork, resource + ".png");
+            using (var asset = File.Exists(path) ? File.OpenRead(path) :
+                   typeof(GtaDouyinPhone).Assembly.GetManifestResourceStream(resource))
             {
                 if (asset == null) return null;
                 using (var image = Image.FromStream(asset))
@@ -297,6 +299,7 @@ public sealed partial class GtaDouyinPhone
             }
         }
         catch (ArgumentException error) { Log("invalid loading artwork: " + error.GetType().Name); }
+        catch (IOException error) { Log("loading artwork unavailable: " + error.GetType().Name); }
         return null;
     }
 

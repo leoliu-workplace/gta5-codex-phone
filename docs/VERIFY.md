@@ -45,6 +45,7 @@ py -3.11 setup_gta.py rollback '.local\install-实际目录'
 
 ## 手机视频、车机与独立场景
 
+- 用 `.\bootstrap.ps1 -Mode Doctor -Extras Douyin,CarPlay,Model3` 检查手机纹理和车模 DLC、抖音 WebView2 配置、PlayPort 8080、独立渲染器路径和预热。在能读取的 OpenIV 清单中，Doctor 会分别核对文件存在与 DLC 已登记。对某些加密或不同布局的 RPF，仍需在 OpenIV 里直接核对清单。
 - `.\bootstrap.ps1 -Mode Install -Extras Douyin,CarPlay,Model3 -BuildOnly` 编译手机媒体 DLL 和 WebView2 宿主，生成用于新安装的手机纹理包。需要验证安装与回滚时，使用复制出的 Legacy 测试目录，避免覆盖用户的车包和配置。
 - `Prepare-PlayPort.ps1 -RunTests` 从固定上游版本重建 Windows 蓝牙辅助组件、网页和接收器，并执行网页与 JVM 测试。这个检查可以在没有 iPhone 的情况下完成。
 - 实机验收包括用自己的抖音账号扫码，检查播放、声音和上下切换；用获授权的 iPhone 配对后检查两个 CarPlay 入口；在 `24model3` 中检查夜间导航、推荐泊位、倒车和侧方。将编译通过和实机通过分别记录。

@@ -583,7 +583,7 @@ def doctor(args):
         print(error)
     else:
         print("GTA V Legacy:", game, file_version(game / "GTA5.exe"))
-        if args.extras:
+        if args.extras or media.configured_extras(game):
             media.doctor(game, args)
         for name in HOOK_FILES + SHVDN_FILES + ("TrainerV.asi",):
             path = game / name
@@ -649,12 +649,22 @@ def main():
             sub.add_argument("--codex", help="指向原生 codex.exe，不使用 .cmd/.ps1 包装器")
             sub.add_argument("--extras", nargs="+", choices=media.FEATURES, default=[])
             sub.add_argument("--playport-root")
+            sub.add_argument("--renderer")
         if mode == "install":
             sub.add_argument("--script-hook-zip")
             sub.add_argument("--build-only", action="store_true", help="只在 .local 生成构建产物")
-            sub.add_argument("--renderer")
+            sub.add_argument("--vehicle-dlc")
+            sub.add_argument("--artwork-dir")
     subs.add_parser("rollback").add_argument("backup")
     args = parser.parse_args()
+    if args.mode in ("doctor", "install"):
+        if args.playport_root and "carplay" not in args.extras:
+            args.extras.append("carplay")
+        if (args.renderer or getattr(args, "vehicle_dlc", None)) and "model3" not in args.extras:
+            args.extras.append("model3")
+    if args.mode == "install":
+        if args.artwork_dir and not (set(args.extras) & {"douyin", "carplay"}):
+            parser.error("--artwork-dir 需要同时选择 douyin 或 carplay。")
     if args.mode in ("install", "rollback"):
         with install_lock():
             commands[args.mode](args)
