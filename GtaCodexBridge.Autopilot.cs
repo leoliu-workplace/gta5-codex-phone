@@ -46,6 +46,7 @@ public sealed partial class GtaCodexBridge
         public Vector3 Destination;
         public DateTime Deadline;
         public int Speed;
+        public Blip DashboardRoute;
     }
 
     private void BeginAutopilot(string id, Command req, Ped player)
@@ -155,6 +156,7 @@ public sealed partial class GtaCodexBridge
             Function.Call(Hash.TASK_VEHICLE_DRIVE_TO_COORD_LONGRANGE, trip.Driver.Handle, trip.Car.Handle,
                 trip.Destination.X, trip.Destination.Y, trip.Destination.Z, trip.Speed / 3.6f, AutopilotDrivingStyle, 6f);
             trip.Loading = false;
+            TryShowDashboardRoute(trip);
             trip.DriverModel.MarkAsNoLongerNeeded();
             lastAutopilotTrip = trip.Id;
             Respond(trip.Id, true, "游戏自动驾驶已开启，目标速度 " + trip.Speed + " 公里每小时。挂断后会继续开。",
@@ -171,6 +173,7 @@ public sealed partial class GtaCodexBridge
         var trip = autopilot;
         if (trip == null) return;
         autopilot = null;
+        if (trip.DashboardRoute != null && trip.DashboardRoute.Exists()) trip.DashboardRoute.Delete();
         if (!trip.Loading)
         {
             finishedTrips[trip.Id] = arrived;

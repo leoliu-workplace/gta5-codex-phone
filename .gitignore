@@ -5,6 +5,7 @@
 /mod-install-requests/
 /paths.json
 /voice-settings.json
+/docs/gta-index.json
 /GtaCodexVoice.exe
 __pycache__/
 *.py[cod]

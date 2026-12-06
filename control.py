@@ -121,6 +121,10 @@ def execute(action, *, token=None, with_receipt=False, **fields):
         raise ControlError("保镖队伍和全武器操作需要先热重载新版游戏桥。", code="bridge-upgrade")
     if action == "doom_duel" and snapshot.get("backend_actions", 1) < 5:
         raise ControlError("毁灭博士首领战需要先热重载新版游戏桥。", code="bridge-upgrade")
+    if action in {"homelander_power", "homelander_status"} and snapshot.get("backend_actions", 1) < 13:
+        raise ControlError("祖国人技能需要先载入新版 GTA 游戏桥。", code="bridge-upgrade")
+    if action in {"missile_strike", "missile_strike_status"} and snapshot.get("backend_actions", 1) < 12:
+        raise ControlError("请先载入支持 Missile Strike 的新版游戏桥。", code="bridge-upgrade")
     if action in {"script_reload_status", "cheat"} and snapshot.get("backend_actions", 1) < 2:
         raise ControlError("这项功能需要先载入新版 GTA 游戏桥。", code="bridge-upgrade")
     if (action in BACKEND_ACTIONS or action in {"doom_event", "doom_status"}) and snapshot.get("backend_actions", 1) < 4:
@@ -198,6 +202,8 @@ def execute(action, *, token=None, with_receipt=False, **fields):
         timeout = 8
         if action == "preset_load" and fields.get("model") == "scene":
             timeout = 26
+        elif action == "autopilot_start":
+            timeout = 16
         elif action == "autopilot_wait":
             timeout = (fields.get("value") or 120) + 5
         elif action in {"npc_task", "guard_task"} and fields.get("text") == "dance":
@@ -206,13 +212,27 @@ def execute(action, *, token=None, with_receipt=False, **fields):
         until = time.monotonic() + timeout
         while time.monotonic() < until:
             if result.is_file():
-                outcome = json.loads(result.read_text(encoding="utf-8-sig"))
+                try:
+                    outcome = json.loads(result.read_text(encoding="utf-8-sig"))
+                except (FileNotFoundError, PermissionError):
+                    # Windows can briefly lock a newly published game receipt.
+                    if not session_valid(token):
+                        raise ControlError("通话已结束。", code="call-ended")
+                    time.sleep(0.10)
+                    continue
                 if not outcome.get("ok"):
                     raise ControlError(outcome.get("message", "游戏操作没有完成。"))
                 outcome.setdefault("message", "已完成。")
                 return outcome if with_receipt else outcome["message"]
             if not session_valid(token):
                 raise ControlError("通话已结束。", code="call-ended")
+            if action == "autopilot_start":
+                trip = state().get("dashboard_trip")
+                if trip and trip.get("reference") == job_id and trip.get("mode") == "active":
+                    message = f"游戏自动驾驶已开启，目标速度 {trip['speed']} 公里每小时。挂断后会继续开。"
+                    outcome = {"ok": True, "message": message, "reference": job_id,
+                               "reference_kind": "trip", "phase": "started"}
+                    return outcome if with_receipt else message
             time.sleep(0.10)
         raise ControlError("游戏暂未确认操作。")
     finally:

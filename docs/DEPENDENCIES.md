@@ -30,3 +30,13 @@ Codex 的 realtime v3、WebRTC 与动态工具属于可变的实验接口。安�
 第三方二进制和游戏资产按各自作者的条款取得。仓库只包含项目源文件、iFruit 适配差异、依赖清单和文档。
 
 自动驾驶由本项目的 C# 游戏桥实现，无需额外安装 TeslaAutoPilot。可选车包只影响相应车型与玩法。
+
+## 可选手机与中控模块
+
+| 用途 | 来源 |
+| --- | --- |
+| 抖音官方网页与扫码 | [抖音](https://www.douyin.com/) |
+| WebView2 运行时及编译 SDK | [微软运行时](https://developer.microsoft.com/microsoft-edge/webview2/) · [NuGet SDK](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.4370.26) |
+| 使用 mods 目录挂载生成 DLC 和第三方车辆 | [OpenIV](https://openiv.com/) |
+| 无线 CarPlay 接收器 | [PlayPort](https://github.com/youcci/playport) · [本仓库 Windows 补丁及 GPLv3](../extras/playport) |
+| Model 3 车模 | [Navid Braj 的 24model3 v1.2](https://www.gta5-mods.com/vehicles/2024-tesla-model-3-add-on) |

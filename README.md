@@ -1,48 +1,43 @@
+# GTA V Codex Phone 和 Model 3 车机
 
-# GTA V 手机里的 Codex
+给 Windows 上的 **GTA V 传承版故事模式**扩展游戏手机和车机。可以打电话让 Codex 操作游戏、在 iFruit 刷抖音、用 iPhone 连 CarPlay，或在 Model 3 车机上看导航、选车位和唤醒语音助手。
 
-给 **Windows x64 的 GTA V 传承版故事模式**装一个可拨打的 Codex 联系人。手机通话桥通过 Codex App Server 的实时语音会话收发音频，游戏桥在故事模式执行指令并返回回执。召车、改装、天气、NPC、保镖、自动驾驶、后台查问题后回拨都可以从同一通电话发起。
+| 模块 | 安装后能做什么 | 配置和验收 |
+| --- | --- | --- |
+| 手机 Codex | iFruit 联系人拨号、查游戏键位和攻略、召车改装、调时间天气、连续执行，后台任务完成后回拨 | [手机 Codex](docs/PHONE-CODEX.md) |
+| 手机抖音 | 从 iFruit 主页直接到推荐流，原生手机屏内显示，保持视频比例、播放声音、上下切换 | [抖音扫码与播放](docs/DOUYIN.md) |
+| iPhone CarPlay | 同一个 Windows 接收器供手机 App 和 Model 3 中控使用，首次配对后保留本机状态 | [PlayPort 构建与 iPhone 配对](docs/CARPLAY.md) |
+| Model 3 车机 | 原车中控材质、实时车流和路线、夜间视图、FSD 风格辅助驾驶、推荐车位、倒车入库和侧方泊车、座位视角和车机语音 | [车模、车机和快捷键](docs/MODEL3.md) |
 
-## 交给你的 Codex 安装
+## 交给 Codex、Claude 或豆包安装
 
-用桌面 Codex 或 CLI 打开这个仓库，把下面一句粘贴给它。
+打开解压后的项目目录，将下面这段发给有本机终端权限的助手。网页版聊天只能提供指导。
 
-> 请读 AGENTS.md，先检测我电脑上的 GTA V 传承版和依赖，然后安装 GTA 手机 Codex。能自动补的请补齐。遇到登录、游戏还在运行或作者下载需要浏览器操作时再告诉我。装好后启动故事模式，确认游戏手机里出现 Codex 联系人。
+> 请先读 AGENTS.md 和 README.md。在 Windows 上检测我的 GTA V 传承版目录和依赖，再装手机 Codex、抖音、CarPlay 和 Model 3 车机。按各模块的文档自动准备可自动安装的依赖。需要我登录、出示 iPhone、在游戏里测试或从作者页取得车模时，告诉我当前要做的那一步。安装后进故事模式逐项验证，告诉我哪些通过、哪些仍需我操作。
 
-自己操作也可以。打开仓库目录下的 PowerShell。
+Claude Code 自动入口是 [CLAUDE.md](CLAUDE.md)。其他助手也可直接读取 [AGENTS.md](AGENTS.md)。游戏电话和车机实际使用 **Codex CLI 的实时语音服务**，用 Claude 或豆包安装时也需要用户自己的 Codex 登录。
+
+## 自己安装
+
+在解压后的项目目录打开 PowerShell。先选要用的模块。只安装原来的手机 Codex 时省略 `-Extras`。
 
 ```powershell
-.\bootstrap.ps1 -Mode Doctor
-.\bootstrap.ps1 -Mode Install
-.\bootstrap.ps1 -Mode Launch
+.\bootstrap.ps1 -Mode Doctor -Extras Douyin,CarPlay,Model3
+.\bootstrap.ps1 -Mode Install -Extras Douyin,CarPlay,Model3
 ```
 
-- **Doctor** 查找 Steam 库、Epic 安装清单和 Rockstar 注册表中的传承版，报告 GTA 文件版本、Script Hook V、SHVDN、F3、Codex 实时接口、登录及 Python 环境。若连 Python 都缺，直接运行 Install。
-- **Install** 按需用 WinGet 安装 Python、Git 和 Visual C++ x64 运行库，创建项目虚拟环境，从官方源获取可用的 Codex、SHVDN 和编译器，编译修补后的 iFruit、游戏桥和语音进程。安装会备份覆盖的文件并打印回滚路径。
-- **Launch** 启动 Steam 版 App 271590 的故事模式并等游戏桥报到。Epic 和 Rockstar 版请在自己的官方启动器进入传承版故事模式。系统找不到游戏时，加 `-GameDir 'D:\Games\Grand Theft Auto V'`。
-- 若 Script Hook V 作者站未把 ZIP 交给脚本，请按作者页下载匹配安装版本的 ZIP，再运行 `.\bootstrap.ps1 -Mode Install -ScriptHookZip 'D:\Downloads\ScriptHookV.zip'`。已装且版本匹配时跳过这步。
-- 如果提示未登录，运行安装器打印的 Codex 登录命令，在浏览器完成 ChatGPT 登录。协议检查和登录成功只是预检，真正的实时语音还取决于账户可用性和网络。
-- Windows PowerShell 需要按照本机执行策略运行脚本。已有 Python 的用户可用 `py -3.11 setup_gta.py doctor`、`install`、`launch`，对应路径参数拼写为 `--game-dir`、`--script-hook-zip` 和 `--codex`。
+1. **检查及安装。** Doctor 找 Steam、Epic 和 Rockstar 安装，只读报告路径、游戏版本、依赖和已配置的模块。Windows 缺 Python 时可直接用 Install。多个副本时加 `-GameDir 'D:\Games\Grand Theft Auto V'`。
+2. **挂载手机纹理。** 抖音与手机 CarPlay 需要把安装器生成的 `codexmedia` 放进 Legacy 的 DLC 清单，只有首次安装需要用 OpenIV 确认。老用户的 `codexphone` 已含纹理时沿用原有挂载。[OpenIV 步骤](docs/DOUYIN.md#挂载游戏手机纹理)
+3. **登录及配对。** 按 [手机 Codex](docs/PHONE-CODEX.md) 完成 Codex 登录，按 [手机抖音](docs/DOUYIN.md) 在同一 WebView2 配置扫码。按 [CarPlay](docs/CARPLAY.md) 准备接收器和已获授权的配件身份，再运行带 `-PlayPortRoot` 的 Install。
+4. **安装车模。** 按 [Model 3](docs/MODEL3.md) 从作者页取得 `24model3` 并挂载，进游戏后坐进这台车。
+5. **启动及验收。** Steam 运行 `.\bootstrap.ps1 -Mode Launch`。Epic、Rockstar 通过各自官方启动器进入 Legacy 故事模式。第一次拨 Codex 问「现在游戏里几点？」再试召车、播放和泊车。[检查与回滚](docs/VERIFY.md)
 
-项目验证基准是 **GTA V Legacy 1.0.3889.0、SHVDN 3.7.0.211、Codex CLI 0.173.0 的协议**。请在 GTA 大更新后重新核对 Script Hook V 与 iFruit 全局索引。Enhanced 使用不同的游戏桥和索引，此版本仅支持 Legacy。
+可选模块碰到游戏版本不符时会停止安装。原生画面验证基准为 **GTA V Legacy 1.0.3889.0、SHVDN 3.7.0.211**。Codex CLI 使用 App Server v3、WebRTC 和动态工具。整包限单机故事模式。
 
-## 第一次打电话
+## 安装内容与外部依赖
 
-进入故事模式自由活动，按 **↑ → 联系人 → Codex → 拨号**。等接通后说「现在游戏里几点？」再说「把时间调到晚上八点」。确认收到游戏回执后，可以试连续口令。
+- 安装器会编译脚本，按需准备 Python、Git、VC++ 与 WebView2，并下载匹配的依赖、生成手机专用纹理 DLC 和备份记录。[依赖来源](docs/DEPENDENCIES.md)
+- Model 3 车模从作者页安装，真实 CarPlay 需要用户自己的 iPhone 和合法可用的配件身份。独立高空场景渲染器需要用户已有的兼容构建。基础版车机使用游戏实时数据绘制路线和车辆，`Ctrl+F10` 仍可切换游戏原生高空镜头。[Model 3 画面与选装项](docs/MODEL3.md)
+- 新用户在本机完成账号登录和手机配对。GTA 安装备份、登录态、网络密码、个人设备、车模包和 GTA 原资源均留在各自机器。
 
-> 给我一台白色 Comet，车牌 ABC 1234，整车无敌，引擎和避震装到当前车型的最高级，直接坐进去。然后把时间调到晚上七点，天气调晴。
-
-想测试回拨，在故事模式里说「后台帮我查这个 Mod 的出处，找到后打给我」，听到任务编号后挂断。结果完成时保持故事模式自由活动，游戏手机会有来电。
-
-## 功能和维护
-
-- [开口就能用的口令与连续操作](docs/PLAYBOOK.md)
-- [116 个后台动作与参数](docs/ACTIONS.md)
-- [F3 对照和可选 Mod](docs/F3.md)
-- [游戏内安装手册和下载请求交接](MOD-INSTALL.md)
-- [依赖下载来源、基础和可选组件](docs/DEPENDENCIES.md)
-- [检查与回滚](docs/VERIFY.md)
-
-这个项目会把通话音频送到 Codex 语音服务。使用你自己的 Codex 登录。语音线程为临时会话，通过本机文件队列执行游戏指令，麦克风只在通话连接流程中使用。游戏电话的后台研究会记录请求与结果在本机。发布时请提交 Git 追踪的源文件，`.local`、`runtime`、安装备份、个人配置、游戏文件和第三方车包均为本地资料。
-
-发布包包含项目源码和安装流程。第三方依赖通过各自作者或官方来源下载。
+[口令与连续操作](docs/PLAYBOOK.md) · [后台动作对照](docs/ACTIONS.md) · [F3 与可选 Mod](docs/F3.md) · [Mod 安装手册](MOD-INSTALL.md) · [下载源码 ZIP](https://github.com/leoliu-workplace/gta5-codex-phone/archive/refs/heads/main.zip)

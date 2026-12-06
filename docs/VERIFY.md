@@ -42,3 +42,10 @@ py -3.11 setup_gta.py rollback '.local\install-实际目录'
 ```
 
 回滚会校验每个被安装文件的当前哈希。如果你随后更新了任何一个，脚本会停下并给出需要人工处理的文件。仓库内虚拟环境、依赖缓存和日志保留，可自行清理。已安装的其他车包、赛道和玩家存档不在本工具管理范围内。
+
+## 手机视频、车机与独立场景
+
+- `.\bootstrap.ps1 -Mode Install -Extras Douyin,CarPlay,Model3 -BuildOnly` 编译手机媒体 DLL 和 WebView2 宿主，生成用于新安装的手机纹理包。需要验证安装与回滚时，使用复制出的 Legacy 测试目录，避免覆盖用户的车包和配置。
+- `Prepare-PlayPort.ps1 -RunTests` 从固定上游版本重建 Windows 蓝牙辅助组件、网页和接收器，并执行网页与 JVM 测试。这个检查可以在没有 iPhone 的情况下完成。
+- 实机验收包括用自己的抖音账号扫码，检查播放、声音和上下切换；用获授权的 iPhone 配对后检查两个 CarPlay 入口；在 `24model3` 中检查夜间导航、推荐泊位、倒车和侧方。将编译通过和实机通过分别记录。
+- 手机纹理和车辆 DLC 需要在启动前修改 `dlclist.xml`，这一步由 OpenIV 完成。若回滚，移除本次在 OpenIV 添加的对应条目。Windows 接收器和它的本地配对记录独立保留。

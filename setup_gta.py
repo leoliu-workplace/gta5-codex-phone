@@ -18,6 +18,8 @@ import zipfile
 from pathlib import Path, PurePosixPath
 from uuid import uuid4
 
+from extras import install as media
+
 ROOT = Path(__file__).resolve().parent
 LOCAL = ROOT / ".local"
 CONFIG = ROOT / "paths.json"
@@ -477,6 +479,8 @@ def install(args):
         print("编译 iFruit 电话库、游戏桥和语音进程", flush=True)
         ifruit, bridge, worker, globals_cache = compile_bridge(
             targets.get(shvdn_path, shvdn_path), stage / "build", version)
+        extra_files = (media.prepare(sys.modules[__name__], args, game, version, stage / "media",
+                                     targets.get(shvdn_path, shvdn_path), ifruit) if args.extras else {})
         state = make_config(game, python, codex, configured())
         config_file = stage / "paths.json"
         config_file.write_text(json.dumps(state, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -484,6 +488,8 @@ def install(args):
             output = LOCAL / "build-test"
             for source in (ifruit, bridge, worker, config_file):
                 replace_file(source, output / source.name)
+            for target, source in extra_files.items():
+                replace_file(source, output / target.relative_to(game))
             print(f"构建验证完成。产物在 {output}。")
             return
         scripts = game / "scripts"
@@ -492,6 +498,7 @@ def install(args):
         home = stage / "GtaCodexBridge.home"
         home.write_text(str(ROOT) + "\n", encoding="utf-8")
         targets.update({scripts / source.name: source for source in (ifruit, bridge, home)})
+        targets.update(extra_files)
         if globals_cache and not (scripts / globals_cache.name).is_file():
             targets[scripts / globals_cache.name] = globals_cache
         targets.update({ROOT / worker.name: worker, CONFIG: config_file})
@@ -576,6 +583,8 @@ def doctor(args):
         print(error)
     else:
         print("GTA V Legacy:", game, file_version(game / "GTA5.exe"))
+        if args.extras:
+            media.doctor(game, args)
         for name in HOOK_FILES + SHVDN_FILES + ("TrainerV.asi",):
             path = game / name
             print(f"  {name}: " + ((file_version(path) or "存在") if path.is_file() else "缺少"))
@@ -638,9 +647,12 @@ def main():
         sub.add_argument("--game-dir")
         if mode in ("doctor", "install"):
             sub.add_argument("--codex", help="指向原生 codex.exe，不使用 .cmd/.ps1 包装器")
+            sub.add_argument("--extras", nargs="+", choices=media.FEATURES, default=[])
+            sub.add_argument("--playport-root")
         if mode == "install":
             sub.add_argument("--script-hook-zip")
             sub.add_argument("--build-only", action="store_true", help="只在 .local 生成构建产物")
+            sub.add_argument("--renderer")
     subs.add_parser("rollback").add_argument("backup")
     args = parser.parse_args()
     if args.mode in ("install", "rollback"):

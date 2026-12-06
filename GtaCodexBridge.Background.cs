@@ -34,6 +34,10 @@ public sealed partial class GtaCodexBridge
             case "doom_event":
             case "doom_duel":
             case "doom_status": result = DoomCommand(id, req, player); return true;
+            case "homelander_power":
+            case "homelander_status": result = HomelanderCommand(req, player); return true;
+            case "missile_strike":
+            case "missile_strike_status": result = MissileStrikeCommand(req, player); return true;
             case "npc_select":
                 selectedNpc = SelectNpc(req, player);
                 result = NpcStatus(player); return true;

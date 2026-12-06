@@ -1,0 +1,135 @@
+diff --git a/server/src/test/kotlin/com/playport/server/CarPlayControlInviteTest.kt b/server/src/test/kotlin/com/playport/server/CarPlayControlInviteTest.kt
+new file mode 100644
+index 0000000..46512cf
+--- /dev/null
++++ b/server/src/test/kotlin/com/playport/server/CarPlayControlInviteTest.kt
+@@ -0,0 +1,39 @@
++package com.playport.server
++
++import com.shilapi.xcertplay.airplay.AirPlayConfig
++import com.shilapi.xcertplay.airplay.AirPlayDisplayConfig
++import java.net.InetAddress
++import java.net.ServerSocket
++import java.util.concurrent.CompletableFuture
++import java.util.concurrent.TimeUnit
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertTrue
++import org.junit.Test
++
++class CarPlayControlInviteTest {
++    @Test fun connectsToPhoneAndSendsReceiverIdentityBeforeReadingStatus() {
++        val local = InetAddress.getByName("127.0.0.1")
++        ServerSocket(0, 1, local).use { server ->
++            val request = CompletableFuture.supplyAsync {
++                server.accept().use { socket ->
++                    socket.soTimeout = 3_000
++                    val reader = socket.getInputStream().bufferedReader()
++                    val lines = mutableListOf<String>()
++                    while (true) {
++                        val line = reader.readLine() ?: break
++                        if (line.isEmpty()) break
++                        lines.add(line)
++                    }
++                    socket.getOutputStream().apply { write("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n".toByteArray()); flush() }
++                    lines
++                }
++            }
++            val config = AirPlayConfig("Test", "02:00:00:00:00:02", "AA:BB:CC:DD:EE:FF", "950.7.1", AirPlayDisplayConfig(1280, 720))
++            assertEquals("HTTP/1.1 200 OK", inviteCarPlayControl(config, local, server.localPort, local))
++            val lines = request.get(4, TimeUnit.SECONDS)
++            assertEquals("GET /ctrl-int/1/connect HTTP/1.1", lines.first())
++            assertTrue(lines.contains("AirPlay-Receiver-Device-ID: 020000000002"))
++            assertTrue(lines.contains("Host: 127.0.0.1:${server.localPort}"))
++        }
++    }
++}
+diff --git a/server/src/test/kotlin/com/playport/server/EndpointAddressTest.kt b/server/src/test/kotlin/com/playport/server/EndpointAddressTest.kt
+new file mode 100644
+index 0000000..fadf6d9
+--- /dev/null
++++ b/server/src/test/kotlin/com/playport/server/EndpointAddressTest.kt
+@@ -0,0 +1,18 @@
++package com.playport.server
++
++import java.net.InetAddress
++import java.net.Inet6Address
++import org.junit.Assert.assertEquals
++import org.junit.Test
++
++class EndpointAddressTest {
++    @Test fun linkLocalEndpointOmitsWindowsInterfaceScope() {
++        val raw = InetAddress.getByName("fe80::a11:25").address
++        assertEquals("fe80::a11:25", Networks.endpointText(Inet6Address.getByAddress(null, raw, 7)))
++    }
++    @Test fun compressesTheLongestZeroRunAndKeepsIpv4() {
++        assertEquals("2001:db8:0:1::1", Networks.endpointText(InetAddress.getByName("2001:db8:0:1:0:0:0:1")))
++        assertEquals("::1", Networks.endpointText(InetAddress.getByName("::1")))
++        assertEquals("192.0.2.167", Networks.endpointText(InetAddress.getByName("192.0.2.167")))
++    }
++}
+diff --git a/server/src/test/kotlin/com/playport/server/ProcessByteStreamTest.kt b/server/src/test/kotlin/com/playport/server/ProcessByteStreamTest.kt
+new file mode 100644
+index 0000000..877f30b
+--- /dev/null
++++ b/server/src/test/kotlin/com/playport/server/ProcessByteStreamTest.kt
+@@ -0,0 +1,34 @@
++package com.playport.server
++
++import java.io.ByteArrayInputStream
++import java.io.ByteArrayOutputStream
++import org.junit.Assert.assertArrayEquals
++import org.junit.Assert.assertNotNull
++import org.junit.Test
++
++class ProcessByteStreamTest {
++    @Test fun smallReadsPreserveOrderAcrossPumpChunksAndEndOfStream() {
++        val expected = ByteArray(20_000) { (it % 251).toByte() }
++        val process = object : Process() {
++            val input = ByteArrayInputStream(expected)
++            override fun getInputStream() = input
++            override fun getOutputStream() = ByteArrayOutputStream()
++            override fun getErrorStream() = ByteArrayInputStream(ByteArray(0))
++            override fun waitFor() = 0
++            override fun exitValue() = 0
++            override fun destroy() { input.close() }
++        }
++        ProcessByteStream(process, "byte-order-test").use { stream ->
++            val received = ByteArrayOutputStream()
++            while (received.size() < expected.size) {
++                val chunk = stream.recv(63, 1_000)
++                assertNotNull("input ended before all bytes arrived", chunk)
++                check(chunk!!.isNotEmpty()) { "premature EOF" }
++                received.write(chunk)
++            }
++            assertArrayEquals(expected, received.toByteArray())
++            assertArrayEquals(ByteArray(0), stream.recv(63, 1_000))
++            assertArrayEquals(ByteArray(0), stream.recv(63, 10))
++        }
++    }
++}
+diff --git a/server/src/test/kotlin/com/playport/server/WindowsWifiTest.kt b/server/src/test/kotlin/com/playport/server/WindowsWifiTest.kt
+new file mode 100644
+index 0000000..189cee6
+--- /dev/null
++++ b/server/src/test/kotlin/com/playport/server/WindowsWifiTest.kt
+@@ -0,0 +1,20 @@
++package com.playport.server
++
++import org.junit.Assert.assertArrayEquals
++import org.junit.Assert.assertNull
++import org.junit.Test
++
++class WindowsWifiTest {
++    @Test fun readsTheAccessPointRatherThanTheAdapterAddress() {
++        val output = """
++            Physical address : 10:20:30:40:50:60
++            SSID : Home
++            AP BSSID : 9a:a9:42:c0:d6:1f
++            Channel : 149
++        """.trimIndent()
++        assertArrayEquals(byteArrayOf(0x9a.toByte(), 0xa9.toByte(), 0x42, 0xc0.toByte(), 0xd6.toByte(), 0x1f), WifiInfo.parseWindowsBssid(output))
++    }
++    @Test fun absentAccessPointDoesNotUseTheAdapterAddress() {
++        assertNull(WifiInfo.parseWindowsBssid("Physical address : 10:20:30:40:50:60"))
++    }
++}

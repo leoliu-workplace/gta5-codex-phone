@@ -41,6 +41,9 @@ public sealed partial class GtaCodexBridge : Script
         {
             string game = Path.GetDirectoryName(current.MainModule.FileName);
             Home = File.ReadAllText(Path.Combine(game, "scripts", "GtaCodexBridge.home")).Trim();
+            string media = Path.Combine(game, "scripts", "GtaPhoneMedia.features");
+            dashboardWakeEnabled = File.Exists(media) && File.ReadLines(media).Contains("model3") &&
+                !File.Exists(Path.Combine(game, "scripts", "GtaModel3Voice.disabled"));
         }
         if (!Path.IsPathRooted(Home) || !File.Exists(Path.Combine(Home, "paths.json")))
             throw new InvalidOperationException("GTA Codex Phone moved. Run setup again from the new folder.");
@@ -62,6 +65,7 @@ public sealed partial class GtaCodexBridge : Script
         if (Function.Call<bool>(Hash.NETWORK_IS_GAME_IN_PROGRESS))
         {
             if (driftAssistEnabled) SetDriftAssist(false);
+            ClearDashboardVoice();
             StopCall();
             return;
         }
@@ -69,11 +73,13 @@ public sealed partial class GtaCodexBridge : Script
         if (!Function.Call<bool>(Hash.IS_PLAYER_PLAYING, Game.Player.Handle) || player == null || !player.Exists())
         {
             if (driftAssistEnabled) ResetDriftSteering();
+            ClearDashboardVoice();
             StopCall();
             return;
         }
         GuardPhoneDuringTrainerInput();
         UpdateContact();
+        UpdateDashboardVoice(player);
         UpdateAutopilot(player);
         UpdateDriftAssist(player);
         ApplyTrainerEffects(player);
@@ -86,6 +92,7 @@ public sealed partial class GtaCodexBridge : Script
         DrawTrainerOverlay(player);
         UpdateSceneRestore();
         UpdateDoomEncounter(player);
+        UpdateHomelander(player);
         DateTime time = DateTime.UtcNow;
         if (time >= nextHeartbeat)
         {
@@ -159,6 +166,9 @@ public sealed partial class GtaCodexBridge : Script
 
     private bool VoiceReadyToConnect(CallbackReport report)
     {
+        StopDashboardWake();
+        StopDashboardWarm();
+        if (dashboardCall) StopCall();
         if (call == null)
             StartCall(report);
         return call != null && incomingCall == (report != null) && microphone != null &&
@@ -170,6 +180,11 @@ public sealed partial class GtaCodexBridge : Script
     {
         if (call == null)
             return;
+        if (dashboardCall)
+        {
+            UpdateDashboardCall();
+            return;
+        }
         bool pickedUp = IsCodexCallConnected();
         bool waiting = incomingCall ? appIncomingCall.IsRinging(slot) : appContacts.IsDialing(slot);
         if (!pickedUp && !waiting)
@@ -196,21 +211,33 @@ public sealed partial class GtaCodexBridge : Script
     {
         incomingCall = report != null;
         currentCallback = report;
-        call = Guid.NewGuid().ToString("N");
+        string warmToken = TakeWarmDashboardVoice(out Process warmWorker);
+        call = warmToken ?? Guid.NewGuid().ToString("N");
         callConnected = false;
         voiceReadyDeadline = DateTime.UtcNow.AddSeconds(40);
+        microphone = warmWorker;
         Heartbeat();
+        if (microphone == null) microphone = LaunchVoiceWorker(call);
+    }
+
+    private Process LaunchVoiceWorker(string token)
+    {
         try
         {
-            microphone = Process.Start(new ProcessStartInfo {
+            var start = new ProcessStartInfo {
                 FileName = Path.Combine(Home, "GtaCodexVoice.exe"),
-                Arguments = call, WorkingDirectory = Home,
+                Arguments = token, WorkingDirectory = Home,
                 UseShellExecute = false, CreateNoWindow = true
-            });
+            };
+            start.EnvironmentVariables.Remove("SteamAppId");
+            start.EnvironmentVariables.Remove("SteamGameId");
+            start.EnvironmentVariables.Remove("SteamOverlayGameId");
+            return Process.Start(start);
         }
         catch (Exception e)
         {
             phoneError = e.GetType().Name + ": " + e.Message;
+            return null;
         }
     }
 
@@ -218,19 +245,30 @@ public sealed partial class GtaCodexBridge : Script
     {
         if (call == null)
             return;
+        if (dashboardCall)
+        {
+            dashboardWakeAt = DateTime.UtcNow.AddSeconds(1);
+            StopDashboardWake();
+        }
+        dashboardCall = false;
         string ended = call;
         call = null;
         callConnected = false;
         incomingCall = false;
         currentCallback = null;
+        Process finishedWorker = microphone;
+        microphone = null;
+        EndVoiceWorker(ended, finishedWorker);
+        Heartbeat();
+    }
+
+    private void EndVoiceWorker(string ended, Process finishedWorker)
+    {
         string signal = Path.Combine(runtime, ended + ".ended");
         try { File.WriteAllText(signal, ""); }
         catch (IOException) { }
-        Heartbeat();
-        if (microphone != null)
+        if (finishedWorker != null)
         {
-            Process finishedWorker = microphone;
-            microphone = null;
             ThreadPool.QueueUserWorkItem(_ =>
             {
                 try
@@ -254,7 +292,7 @@ public sealed partial class GtaCodexBridge : Script
 
     private void RemoveCallSignals(string token)
     {
-        foreach (string suffix in new[] { ".ended", ".mic-ready", ".tmp" })
+        foreach (string suffix in new[] { ".ended", ".mic-ready", ".warm-ready", ".tmp" })
         {
             try { File.Delete(Path.Combine(runtime, token + suffix)); }
             catch (IOException) { }
@@ -268,8 +306,13 @@ public sealed partial class GtaCodexBridge : Script
             voice_pickup_gate = true, phone = slot >= 0, avatar = avatarLoaded,
             phone_error = phoneError, trainer_api = 3,
             trainer_ready = !Game.IsPaused && !Function.Call<bool>(Hash.IS_CUTSCENE_ACTIVE),
-            autopilot_release_fix = true, background_callback = true, backend_actions = 11,
+            autopilot_release_fix = true, background_callback = true, backend_actions = 13,
             bridge_instance = bridgeInstance,
+            dashboard_trip = DashboardTripState(),
+            dashboard_voice = DashboardVoiceState(),
+            dashboard_warm = dashboardWarmToken,
+            dashboard_audio = dashboardCall ? dashboardWakeName : null,
+            call_source = call == null ? null : dashboardCall ? "dashboard" : "phone",
             drift_assist = new {
                 enabled = driftAssistEnabled, active = driftAssistActive, car = driftCarName,
                 frames = driftAssistFrames, slip = Math.Round(driftSlip, 1), steering = Math.Round(driftApplied, 3)
@@ -513,6 +556,7 @@ public sealed partial class GtaCodexBridge : Script
 
     private void Shutdown(object sender, EventArgs args)
     {
+        ClearDashboardVoice();
         if (incomingCall || ringingCallback != null) appIncomingCall.EndCall();
         StopCall();
         if (spawning != null)

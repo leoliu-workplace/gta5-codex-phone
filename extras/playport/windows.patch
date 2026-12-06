@@ -1,0 +1,665 @@
+diff --git a/protocol/src/main/java/com/shilapi/xcertplay/airplay/AirPlayInfoPlist.kt b/protocol/src/main/java/com/shilapi/xcertplay/airplay/AirPlayInfoPlist.kt
+index 258c2a9..0ecee1a 100644
+--- a/protocol/src/main/java/com/shilapi/xcertplay/airplay/AirPlayInfoPlist.kt
++++ b/protocol/src/main/java/com/shilapi/xcertplay/airplay/AirPlayInfoPlist.kt
+@@ -24,6 +24,9 @@ object AirPlayInfoPlist {
+     private const val PRIORITY_NICE_TO_HAVE = 100
+     private const val CONSTRAINT_ANYTIME = 100
+ 
++    fun features(config: AirPlayConfig): Long =
++        if (config.disableAudioOutput) CARPLAY_FEATURES_NO_AUDIO else CARPLAY_FEATURES
++
+     fun build(config: AirPlayConfig): Map<String, Any?> {
+         val displays = arrayListOf<Any?>(
+             displayEntry(config.main, STREAM_TYPE_MAIN_SCREEN, MAIN_UUID),
+@@ -32,7 +35,7 @@ object AirPlayInfoPlist {
+ 
+         val info = linkedMapOf<String, Any?>(
+             "sourceVersion" to config.sourceVersion,
+-            "features" to if (config.disableAudioOutput) CARPLAY_FEATURES_NO_AUDIO else CARPLAY_FEATURES,
++            "features" to features(config),
+             "statusFlags" to 4L,
+             "model" to config.model,
+             "manufacturer" to config.manufacturer,
+diff --git a/protocol/src/main/java/com/shilapi/xcertplay/network/CarPlayBonjourProtocol.kt b/protocol/src/main/java/com/shilapi/xcertplay/network/CarPlayBonjourProtocol.kt
+index aff9d36..6d0a418 100644
+--- a/protocol/src/main/java/com/shilapi/xcertplay/network/CarPlayBonjourProtocol.kt
++++ b/protocol/src/main/java/com/shilapi/xcertplay/network/CarPlayBonjourProtocol.kt
+@@ -2,6 +2,7 @@ package com.shilapi.xcertplay.network
+ 
+ import com.shilapi.xcertplay.airplay.AirPlayConfig
+ import com.shilapi.xcertplay.airplay.AirPlayIdentity
++import com.shilapi.xcertplay.airplay.AirPlayInfoPlist
+ 
+ /** Pure protocol values shared by the Android runtime, the desktop server and JVM tests. */
+ object CarPlayBonjourProtocol {
+@@ -13,7 +14,7 @@ object CarPlayBonjourProtocol {
+         identity: AirPlayIdentity,
+     ): Map<String, String> = linkedMapOf(
+         "deviceid" to config.deviceId,
+-        "features" to "0x44540380,0x61",
++        "features" to featuresText(AirPlayInfoPlist.features(config)),
+         "flags" to "0x4",
+         "model" to config.model,
+         "srcvers" to config.sourceVersion,
+@@ -22,6 +23,12 @@ object CarPlayBonjourProtocol {
+         "pk" to identity.publicKeyHex,
+     )
+ 
++    private fun featuresText(value: Long): String {
++        val low = "0x${(value and 0xffffffffL).toString(16)}"
++        val high = value ushr 32
++        return if (high == 0L) low else "$low,0x${high.toString(16)}"
++    }
++
+     fun connectProbeRequest(
+         host: String,
+         port: Int,
+diff --git a/protocol/src/main/java/com/shilapi/xcertplay/transport/Iap2WirelessControlClient.kt b/protocol/src/main/java/com/shilapi/xcertplay/transport/Iap2WirelessControlClient.kt
+index 3aa20bc..07b2c4a 100644
+--- a/protocol/src/main/java/com/shilapi/xcertplay/transport/Iap2WirelessControlClient.kt
++++ b/protocol/src/main/java/com/shilapi/xcertplay/transport/Iap2WirelessControlClient.kt
+@@ -166,7 +166,8 @@ class Iap2WirelessControlClient(
+                     }
+ 
+                     CARPLAY_AVAILABILITY -> {
+-                        onProgress("iap2 rx=0x4300 carplay-availability")
++                        val availability = Iap2CarPlayMessages.availability(incoming)
++                        onProgress("iap2 rx=0x4300 carplay-availability wired=${availability.wired?.available} wireless=${availability.wireless?.available}")
+                         send(carPlayStartSession(endpoint), deadlineNanos)
+                         stage = later(stage, Iap2WirelessControlStage.CARPLAY_START_SENT)
+                         carPlayStartSessionsSent++
+@@ -295,6 +296,7 @@ class Iap2WirelessControlClient(
+                 passphrase = endpoint.passphrase,
+                 channel = endpoint.channel,
+                 securityType = endpoint.security.wireValue,
++                bssid = endpoint.accessPointBssid,
+             )
+ 
+         /** Wireless 0x4301 reply carrying the receiver address, port and pairing identity. */
+@@ -359,7 +361,9 @@ class Iap2WirelessCarPlayEndpoint(
+     val deviceIdentifier: String,
+     val publicKey: String,
+     val sourceVersion: String,
++    accessPointBssid: ByteArray? = null,
+ ) {
++    val accessPointBssid: ByteArray? = accessPointBssid?.copyOf()
+     val ipAddresses: List<String> = ipAddresses.toList()
+ 
+     init {
+diff --git a/protocol/src/test/java/com/shilapi/xcertplay/network/CarPlayBonjourTest.kt b/protocol/src/test/java/com/shilapi/xcertplay/network/CarPlayBonjourTest.kt
+index 0cd2409..cd63843 100644
+--- a/protocol/src/test/java/com/shilapi/xcertplay/network/CarPlayBonjourTest.kt
++++ b/protocol/src/test/java/com/shilapi/xcertplay/network/CarPlayBonjourTest.kt
+@@ -26,7 +26,7 @@ class CarPlayBonjourTest {
+         assertEquals(
+             linkedMapOf(
+                 "deviceid" to "02:00:00:00:00:02",
+-                "features" to "0x44540380,0x61",
++                "features" to "0x5653aee2,0x61",
+                 "flags" to "0x4",
+                 "model" to "LIVI",
+                 "srcvers" to "366.0",
+diff --git a/protocol/src/test/java/com/shilapi/xcertplay/transport/Iap2WirelessControlClientTest.kt b/protocol/src/test/java/com/shilapi/xcertplay/transport/Iap2WirelessControlClientTest.kt
+index 5f4ff44..c1a41b2 100644
+--- a/protocol/src/test/java/com/shilapi/xcertplay/transport/Iap2WirelessControlClientTest.kt
++++ b/protocol/src/test/java/com/shilapi/xcertplay/transport/Iap2WirelessControlClientTest.kt
+@@ -12,6 +12,13 @@ import org.junit.Assert.assertTrue
+ import org.junit.Test
+ 
+ class Iap2WirelessControlClientTest {
++    @Test
++    fun sameLanConfigurationIncludesAccessPointAddress() {
++        val ap = byteArrayOf(0x9a.toByte(), 0xa9.toByte(), 0x42, 0xc0.toByte(), 0xd6.toByte(), 0x1f)
++        val frame = Iap2WirelessControlClient.accessoryWiFiConfiguration(endpoint(ap))
++        assertArrayEquals(ap, parameters(frame.payload).single { it.id == 0 }.payload)
++        assertEquals("LIVI\u0000", parameters(frame.payload).single { it.id == 1 }.payload.decodeToString())
++    }
+     @Test
+     fun accessoryWiFiConfigurationMatchesLiviVector() {
+         val frame = Iap2WirelessControlClient.accessoryWiFiConfiguration(endpoint())
+@@ -105,7 +112,7 @@ class Iap2WirelessControlClientTest {
+         assertTrue(0x4300 in u16Values(parameters.single { it.id == 7 }.payload))
+     }
+ 
+-    private fun endpoint(): Iap2WirelessCarPlayEndpoint = Iap2WirelessCarPlayEndpoint(
++    private fun endpoint(bssid: ByteArray? = null): Iap2WirelessCarPlayEndpoint = Iap2WirelessCarPlayEndpoint(
+         ssid = "LIVI",
+         passphrase = "secret123",
+         channel = 36,
+@@ -115,6 +122,7 @@ class Iap2WirelessControlClientTest {
+         deviceIdentifier = "dev-1",
+         publicKey = "aabbcc",
+         sourceVersion = "1.0",
++        accessPointBssid = bssid,
+     )
+ 
+     private fun u16Values(bytes: ByteArray): List<Int> =
+diff --git a/server/src/main/kotlin/com/playport/server/CarPlayServer.kt b/server/src/main/kotlin/com/playport/server/CarPlayServer.kt
+index bf72eec..cfb31fa 100644
+--- a/server/src/main/kotlin/com/playport/server/CarPlayServer.kt
++++ b/server/src/main/kotlin/com/playport/server/CarPlayServer.kt
+@@ -38,6 +38,9 @@ class CarPlayServer(val config: ServerConfig, private val configStore: ConfigSto
+ 
+     val identity = AirPlayIdentityStore.loadOrCreate(config.stateDir)
+     val deviceId: String = AirPlayIdentityStore.deviceId(identity)
++    private val bluetoothMac: String by lazy {
++        config.bluetoothBridge?.let { BluetoothBridge.localAddress(it) } ?: deviceId
++    }
+     val bindAddress: InetAddress = Networks.resolve(config.bindAddress)
+ 
+     val display = DisplayState(
+@@ -55,7 +58,8 @@ class CarPlayServer(val config: ServerConfig, private val configStore: ConfigSto
+     val mfi: MfiAuthenticator by lazy { MfiIdentity.load(config) }
+ 
+     @Volatile private var activeSession: AirPlaySession? = null
+-    @Volatile private var serverSocket: ServerSocket? = null
++    private val serverSockets = java.util.concurrent.CopyOnWriteArrayList<ServerSocket>()
++    private val acceptedSessions = java.util.concurrent.ConcurrentHashMap.newKeySet<AirPlaySession>()
+     @Volatile private var advertiser: ServiceAdvertiser? = null
+     @Volatile private var wireless: WirelessBootstrap? = null
+     @Volatile private var lastBootstrapAt = System.currentTimeMillis()
+@@ -65,7 +69,7 @@ class CarPlayServer(val config: ServerConfig, private val configStore: ConfigSto
+         get() = AirPlayConfig(
+             deviceName = config.deviceName,
+             deviceId = deviceId,
+-            btMac = deviceId,
++            btMac = bluetoothMac,
+             sourceVersion = config.sourceVersion,
+             main = com.shilapi.xcertplay.airplay.CarPlayUiScale.apply(
+                 AirPlayDisplayConfig(
+@@ -79,7 +83,7 @@ class CarPlayServer(val config: ServerConfig, private val configStore: ConfigSto
+             port = config.airPlayPort,
+             entertainmentSampleRate = 48_000,
+             hevc = display.hevc,
+-            microphone = false,
++            microphone = true,
+             manufacturer = config.manufacturer,
+             model = config.model,
+             oemLabel = config.deviceName,
+@@ -93,6 +97,7 @@ class CarPlayServer(val config: ServerConfig, private val configStore: ConfigSto
+         }
+ 
+         override fun onSessionEnded(session: AirPlaySession) {
++            acceptedSessions.remove(session)
+             log.info("CarPlay session ended peer={}", session.host)
+             if (activeSession === session) activeSession = null
+             bridge.endMicrophone()
+@@ -129,22 +134,31 @@ class CarPlayServer(val config: ServerConfig, private val configStore: ConfigSto
+             }
+         }
+         startAirPlayListener()
+-        advertiser = Advertisers.create(config.mdns, airPlayConfig, identity, bindAddress).also { it.start() }
++        advertiser = Advertisers.create(config.mdns, airPlayConfig, identity, bindAddress, config.bluetoothDeviceAddress).also { it.start() }
+         if (config.wireless) {
+             wireless = WirelessBootstrap(this).also { it.start() }
+         }
+     }
+ 
+     private fun startAirPlayListener() {
++        for (address in Networks.interfaceAddresses(bindAddress)) {
+         val server = ServerSocket()
+         server.reuseAddress = true
+-        server.bind(InetSocketAddress(bindAddress, config.airPlayPort))
+-        serverSocket = server
++        try {
++            server.bind(InetSocketAddress(address, config.airPlayPort))
++        } catch (error: Exception) {
++            server.close()
++            if (address == bindAddress) throw error
++            log.warn("Additional AirPlay address unavailable: {}", error.message)
++            continue
++        }
++        serverSockets.add(server)
+         Thread({ acceptLoop(server) }, "airplay-accept").apply {
+             isDaemon = true
+             start()
+         }
+-        log.info("AirPlay RTSP listening on {}:{}", bindAddress.hostAddress, config.airPlayPort)
++        log.info("AirPlay RTSP listening on {}:{}", address.hostAddress, config.airPlayPort)
++        }
+     }
+ 
+     private fun acceptLoop(server: ServerSocket) {
+@@ -170,7 +184,7 @@ class CarPlayServer(val config: ServerConfig, private val configStore: ConfigSto
+                     listener = listener,
+                     media = media,
+                 )
+-                activeSession = session
++                acceptedSessions.add(session)
+                 session.start()
+             } catch (error: Exception) {
+                 log.warn("AirPlay session bring-up failed: {}", error.message)
+@@ -336,7 +350,8 @@ class CarPlayServer(val config: ServerConfig, private val configStore: ConfigSto
+         runCatching { wireless?.close() }
+         runCatching { advertiser?.close() }
+         runCatching { activeSession?.close() }
+-        runCatching { serverSocket?.close() }
++        serverSockets.forEach { runCatching { it.close() } }
++        acceptedSessions.forEach { runCatching { it.close() } }
+     }
+ 
+     // Pair records survive restarts so the phone reconnects without pairing again.
+diff --git a/server/src/main/kotlin/com/playport/server/MdnsAdvertiser.kt b/server/src/main/kotlin/com/playport/server/MdnsAdvertiser.kt
+index 448c9a6..817f1b5 100644
+--- a/server/src/main/kotlin/com/playport/server/MdnsAdvertiser.kt
++++ b/server/src/main/kotlin/com/playport/server/MdnsAdvertiser.kt
+@@ -3,56 +3,120 @@ package com.playport.server
+ import com.shilapi.xcertplay.airplay.AirPlayConfig
+ import com.shilapi.xcertplay.airplay.AirPlayIdentity
+ import com.shilapi.xcertplay.network.CarPlayBonjourProtocol
+-import java.io.Closeable
++import java.net.Inet4Address
+ import java.net.InetAddress
++import java.net.InetSocketAddress
++import java.net.Socket
++import java.util.concurrent.ConcurrentHashMap
++import java.util.concurrent.Executors
+ import javax.jmdns.JmDNS
++import javax.jmdns.ServiceEvent
+ import javax.jmdns.ServiceInfo
++import javax.jmdns.ServiceListener
+ import org.slf4j.LoggerFactory
+ 
+-/**
+- * Publishes the AirPlay service so the iPhone discovers this server as a CarPlay accessory.
+- *
+- * Uses the same TXT records as the Android head-unit implementation.
++/** Publishes AirPlay and invites the selected iPhone through its Bonjour control service.
++ * Follows DiPlay's CarPlayBonjour flow and ChairPlay's desktop adaptation (GPL-3.0).
+  */
+ class JmDnsAdvertiser(
+     private val config: AirPlayConfig,
+     private val identity: AirPlayIdentity,
+     private val address: InetAddress,
++    private val phoneBluetoothAddress: String? = null,
+ ) : ServiceAdvertiser {
+     private val log = LoggerFactory.getLogger("mdns")
+-    @Volatile private var dns: JmDNS? = null
+-    @Volatile private var serviceInfo: ServiceInfo? = null
++    private val instances = mutableListOf<JmDNS>()
++    private val seen = ConcurrentHashMap.newKeySet<String>()
++    private val worker = Executors.newSingleThreadExecutor { task ->
++        Thread(task, "carplay-control-invite").apply { isDaemon = true }
++    }
++    @Volatile private var closed = false
++    private val controlType = "${CarPlayBonjourProtocol.CARPLAY_CONTROL_SERVICE_TYPE}.local."
++    private val listener = object : ServiceListener {
++        override fun serviceAdded(event: ServiceEvent) {
++            if (closed) return
++            log.info("CarPlay control service discovered on {}", event.dns.inetAddress.hostAddress)
++            event.dns.requestServiceInfo(event.type, event.name, true)
++        }
++        override fun serviceRemoved(event: ServiceEvent) {
++            seen.remove("${event.name}|${event.dns.inetAddress}")
++        }
++        override fun serviceResolved(event: ServiceEvent) {
++            if (closed) return
++            val info = event.info
++            val phoneId = info.getPropertyString("id")
++            if (phoneBluetoothAddress != null && !phoneBluetoothAddress.equals(phoneId, ignoreCase = true)) return
++            val source = event.dns.inetAddress
++            val resolved = info.inetAddresses.firstOrNull {
++                (it is Inet4Address) == (source is Inet4Address) &&
++                    !it.isAnyLocalAddress && !it.isMulticastAddress && !it.isLoopbackAddress
++            } ?: return
++            val peer = if (resolved is java.net.Inet6Address && resolved.isLinkLocalAddress) {
++                java.net.Inet6Address.getByAddress(null, resolved.address, java.net.NetworkInterface.getByInetAddress(source))
++            } else resolved
++            if (info.port !in 1..65535) return
++            val key = "${event.name}|$source"
++            if (!seen.add(key)) return
++            log.info("Selected iPhone control endpoint resolved: {}:{}", peer.hostAddress, info.port)
++            worker.execute {
++                for (attempt in 1..3) {
++                    if (closed) return@execute
++                    try {
++                        val status = inviteCarPlayControl(config, peer, info.port, source)
++                        log.info("CarPlay control invitation answered: {}", status)
++                        return@execute
++                    } catch (error: Exception) {
++                        log.warn("CarPlay control invitation attempt {} failed: {}", attempt, error.message)
++                    }
++                }
++                seen.remove(key)
++            }
++        }
++    }
+ 
+     override fun start() {
+-        val hostLabel = "playport-${config.deviceId.replace(":", "").takeLast(8).lowercase()}"
+-        val instance = JmDNS.create(address, hostLabel)
+-        dns = instance
+-        val txt = CarPlayBonjourProtocol.airPlayTxtRecords(config, identity)
+-        val info = ServiceInfo.create(
+-            "${CarPlayBonjourProtocol.AIRPLAY_SERVICE_TYPE}.local.",
+-            config.deviceName,
+-            config.port,
+-            0,
+-            0,
+-            txt,
+-        )
+-        serviceInfo = info
+-        instance.registerService(info)
+-        log.info(
+-            "mDNS advertised {} on {}:{} records={}",
+-            config.deviceName,
+-            address.hostAddress,
+-            config.port,
+-            txt.keys.sorted().joinToString(","),
+-        )
++        for (source in Networks.interfaceAddresses(address)) {
++            try {
++                val dns = JmDNS.create(source, "playport-${config.deviceId.replace(":", "").takeLast(8).lowercase()}")
++                instances.add(dns)
++                dns.addServiceListener(controlType, listener)
++                dns.registerService(ServiceInfo.create(
++                    "${CarPlayBonjourProtocol.AIRPLAY_SERVICE_TYPE}.local.", config.deviceName,
++                    config.port, 0, 0, CarPlayBonjourProtocol.airPlayTxtRecords(config, identity),
++                ))
++                log.info("mDNS advertised AirPlay and browsing CarPlay control on {}", source.hostAddress)
++            } catch (error: Exception) {
++                if (source == address) throw error
++                log.warn("Additional mDNS address unavailable: {}", error.message)
++            }
++        }
+     }
+ 
+     override fun close() {
+-        val info = serviceInfo
+-        val instance = dns
+-        serviceInfo = null
+-        dns = null
+-        runCatching { info?.let { instance?.unregisterService(it) } }
+-        runCatching { instance?.close() }
++        closed = true
++        worker.shutdownNow()
++        instances.forEach { dns ->
++            runCatching { dns.removeServiceListener(controlType, listener) }
++            runCatching { dns.unregisterAllServices() }
++            runCatching { dns.close() }
++        }
++        instances.clear()
+     }
+ }
++
++internal fun inviteCarPlayControl(config: AirPlayConfig, peer: InetAddress, port: Int, source: InetAddress): String =
++    Socket().use { socket ->
++        socket.bind(InetSocketAddress(source, 0))
++        socket.connect(InetSocketAddress(peer, port), 3_000)
++        socket.soTimeout = 3_000
++        val request = CarPlayBonjourProtocol.connectProbeRequest(peer.hostAddress, port, config.sourceVersion, config.deviceId)
++        socket.getOutputStream().apply { write(request.toByteArray(Charsets.US_ASCII)); flush() }
++        val line = StringBuilder()
++        while (line.length < 512) {
++            val byte = socket.getInputStream().read()
++            if (byte < 0 || byte == 10) break
++            line.append(byte.toChar())
++        }
++        check(line.isNotEmpty()) { "CarPlay control endpoint returned no status" }
++        line.toString().trimEnd('\r')
++    }
+diff --git a/server/src/main/kotlin/com/playport/server/Networks.kt b/server/src/main/kotlin/com/playport/server/Networks.kt
+index ffcbab0..6ac8614 100644
+--- a/server/src/main/kotlin/com/playport/server/Networks.kt
++++ b/server/src/main/kotlin/com/playport/server/Networks.kt
+@@ -7,6 +7,30 @@ import java.net.SocketException
+ 
+ /** LAN address discovery for mDNS advertisement and the AirPlay RTSP bind. */
+ object Networks {
++    fun carPlayEndpoint(primary: InetAddress): InetAddress =
++        interfaceAddresses(primary).firstOrNull { it is java.net.Inet6Address && it.isLinkLocalAddress } ?: primary
++
++    fun endpointText(address: InetAddress): String {
++        if (address !is java.net.Inet6Address) return address.hostAddress
++        val groups = (0 until 8).map { ((address.address[it * 2].toInt() and 255) shl 8) or (address.address[it * 2 + 1].toInt() and 255) }
++        var bestStart = -1
++        var bestLength = 1
++        var run = 0
++        groups.forEachIndexed { index, group ->
++            run = if (group == 0) run + 1 else 0
++            if (run > bestLength) { bestLength = run; bestStart = index - run + 1 }
++        }
++        val hex = groups.map { it.toString(16) }
++        if (bestStart < 0) return hex.joinToString(":")
++        return hex.take(bestStart).joinToString(":") + "::" + hex.drop(bestStart + bestLength).joinToString(":")
++    }
++
++    fun interfaceAddresses(primary: InetAddress): List<InetAddress> =
++        (listOf(primary) + runCatching {
++            NetworkInterface.getByInetAddress(primary)?.inetAddresses?.toList().orEmpty()
++                .filter { it is java.net.Inet6Address && !it.isLoopbackAddress && !it.isMulticastAddress }
++        }.getOrDefault(emptyList())).distinct()
++
+     fun detectLanAddress(): InetAddress {
+         val candidates = mutableListOf<InetAddress>()
+         try {
+diff --git a/server/src/main/kotlin/com/playport/server/ProcessByteStream.kt b/server/src/main/kotlin/com/playport/server/ProcessByteStream.kt
+index f7fb478..992727a 100644
+--- a/server/src/main/kotlin/com/playport/server/ProcessByteStream.kt
++++ b/server/src/main/kotlin/com/playport/server/ProcessByteStream.kt
+@@ -22,6 +22,7 @@ class ProcessByteStream(
+     private val output: OutputStream = process.outputStream
+     private val writeLock = Any()
+     @Volatile private var ended = false
++    private var remainder = ByteArray(0)
+ 
+     init {
+         Thread({ pump() }, "$label-reader").apply {
+@@ -67,8 +68,14 @@ class ProcessByteStream(
+         }
+     }
+ 
++    @Synchronized
+     override fun recv(maxBytes: Int, timeoutMillis: Long): ByteArray? {
+-        val chunk = if (timeoutMillis == Long.MAX_VALUE) {
++        require(maxBytes > 0)
++        val chunk = if (remainder.isNotEmpty()) {
++            remainder.also { remainder = ByteArray(0) }
++        } else if (ended && inbound.isEmpty()) {
++            return ByteArray(0)
++        } else if (timeoutMillis == Long.MAX_VALUE) {
+             inbound.take()
+         } else {
+             inbound.poll(timeoutMillis, TimeUnit.MILLISECONDS) ?: return null
+@@ -78,8 +85,8 @@ class ProcessByteStream(
+             return recv(maxBytes, timeoutMillis)
+         }
+         if (chunk.size <= maxBytes) return chunk
+-        // Push the remainder back for the next call.
+-        inbound.put(chunk.copyOfRange(maxBytes, chunk.size))
++        // Finish this chunk before consuming later bytes or the end marker.
++        remainder = chunk.copyOfRange(maxBytes, chunk.size)
+         return chunk.copyOf(maxBytes)
+     }
+ 
+diff --git a/server/src/main/kotlin/com/playport/server/ServerConfig.kt b/server/src/main/kotlin/com/playport/server/ServerConfig.kt
+index 3c28f30..f4486ea 100644
+--- a/server/src/main/kotlin/com/playport/server/ServerConfig.kt
++++ b/server/src/main/kotlin/com/playport/server/ServerConfig.kt
+@@ -9,7 +9,7 @@ data class ServerConfig(
+     val deviceName: String = "PlayPort",
+     val model: String = "playport",
+     val manufacturer: String = "playport",
+-    val sourceVersion: String = "366.0",
++    val sourceVersion: String = "950.7.1",
+     val airPlayPort: Int = 7000,
+     val httpPort: Int = 8080,
+     val displayWidth: Int = 1280,
+diff --git a/server/src/main/kotlin/com/playport/server/ServiceAdvertiser.kt b/server/src/main/kotlin/com/playport/server/ServiceAdvertiser.kt
+index 4515b6c..21d0d84 100644
+--- a/server/src/main/kotlin/com/playport/server/ServiceAdvertiser.kt
++++ b/server/src/main/kotlin/com/playport/server/ServiceAdvertiser.kt
+@@ -20,13 +20,14 @@ object Advertisers {
+         config: AirPlayConfig,
+         identity: AirPlayIdentity,
+         address: java.net.InetAddress,
++        phoneBluetoothAddress: String? = null,
+     ): ServiceAdvertiser {
+         val useDnsSd = when (preference) {
+             "dns-sd" -> true
+             "jmdns" -> false
+             else -> isMacOs() && dnsSdAvailable()
+         }
+-        return if (useDnsSd) DnsSdAdvertiser(config, identity) else JmDnsAdvertiser(config, identity, address)
++        return if (useDnsSd) DnsSdAdvertiser(config, identity) else JmDnsAdvertiser(config, identity, address, phoneBluetoothAddress)
+     }
+ 
+     private fun isMacOs(): Boolean = System.getProperty("os.name").lowercase().contains("mac")
+diff --git a/server/src/main/kotlin/com/playport/server/WifiInfo.kt b/server/src/main/kotlin/com/playport/server/WifiInfo.kt
+index 680ddd2..ba2e1d0 100644
+--- a/server/src/main/kotlin/com/playport/server/WifiInfo.kt
++++ b/server/src/main/kotlin/com/playport/server/WifiInfo.kt
+@@ -2,7 +2,7 @@ package com.playport.server
+ 
+ import org.slf4j.LoggerFactory
+ 
+-data class WifiNetwork(val ssid: String, val channel: Int)
++data class WifiNetwork(val ssid: String, val channel: Int, val bssid: ByteArray? = null)
+ 
+ /** Reads the current Wi-Fi network on macOS so the wireless bootstrap can hand it to the phone. */
+ object WifiInfo {
+@@ -12,7 +12,18 @@ object WifiInfo {
+         val ssid = config.wifiSsid?.takeIf { it.isNotBlank() } ?: currentSsid()
+         if (ssid.isNullOrBlank()) return null
+         val channel = if (config.wifiChannel > 0) config.wifiChannel else currentChannel() ?: 0
+-        return WifiNetwork(ssid, channel)
++        val bssid = if (System.getProperty("os.name").startsWith("Windows")) {
++            runCatching {
++                parseWindowsBssid(run("netsh", "wlan", "show", "interfaces"))
++            }.getOrNull()
++        } else null
++        return WifiNetwork(ssid, channel, bssid)
++    }
++
++    internal fun parseWindowsBssid(output: String): ByteArray? {
++        val address = Regex("(?im)^\\s*(?:AP\\s+)?BSSID\\s*:\\s*([0-9a-f]{2}(?::[0-9a-f]{2}){5})\\s*$")
++            .find(output)?.groupValues?.get(1) ?: return null
++        return address.split(':').map { it.toInt(16).toByte() }.toByteArray()
+     }
+ 
+     private fun currentSsid(): String? {
+diff --git a/server/src/main/kotlin/com/playport/server/WirelessBootstrap.kt b/server/src/main/kotlin/com/playport/server/WirelessBootstrap.kt
+index 8d0e24f..365d2ed 100644
+--- a/server/src/main/kotlin/com/playport/server/WirelessBootstrap.kt
++++ b/server/src/main/kotlin/com/playport/server/WirelessBootstrap.kt
+@@ -68,7 +68,9 @@ class WirelessBootstrap(private val server: CarPlayServer) : Closeable {
+             log.info("wireless bootstrap: iPhone={} hostBt={} wifi={} ch={}", deviceAddress, hostBluetoothMac, wifi.ssid, wifi.channel)
+ 
+             val stream = BluetoothBridge.open(bridgePath, deviceAddress).also { bridgeProcess = it }
+-            val channel = Iap2Session.openWireless(stream, traceContext = "wireless-rfcomm", onTrace = { log.debug(it) })
++            val channel = Iap2Session.openWireless(stream, traceContext = "wireless-rfcomm", onTrace = {
++                LoggerFactory.getLogger("wireless.trace").debug(it)
++            })
+             log.info("wireless iAP2 CSM channel opened over RFCOMM")
+ 
+             val identification = Iap2IdentificationConfig(
+@@ -80,17 +82,22 @@ class WirelessBootstrap(private val server: CarPlayServer) : Closeable {
+                 hardwareVersion = "1.0",
+                 wireless = Iap2WirelessIdentification(hostBluetoothMac, wifi.ssid),
+             )
++            val endpointAddress = Networks.endpointText(Networks.carPlayEndpoint(server.bindAddress))
+             val endpoint = Iap2WirelessCarPlayEndpoint(
+                 ssid = wifi.ssid,
+                 passphrase = config.wifiPassphrase.orEmpty(),
+                 channel = wifi.channel,
+                 security = config.wifiSecurity,
+-                ipAddresses = listOf(server.bindAddress.hostAddress),
++                ipAddresses = listOf(endpointAddress),
+                 airPlayPort = config.airPlayPort,
+                 deviceIdentifier = server.deviceId,
+                 publicKey = server.identity.publicKeyHex,
+                 sourceVersion = config.sourceVersion,
++                accessPointBssid = wifi.bssid,
+             )
++            log.info("Wi-Fi endpoint address={} port={} channel={} apAddressPresent={} passphraseBytes={}",
++                endpointAddress, config.airPlayPort, wifi.channel, wifi.bssid != null,
++                config.wifiPassphrase.orEmpty().toByteArray(Charsets.UTF_8).size)
+             server.media.setIapTunnelHandler { tunnelStream ->
+                 server.handleWirelessTunnel(tunnelStream, identification, endpoint)
+             }
+@@ -102,7 +109,7 @@ class WirelessBootstrap(private val server: CarPlayServer) : Closeable {
+                 endpoint = endpoint,
+                 timeoutMillis = Iap2WirelessControlClient.NO_TIMEOUT_MILLIS,
+                 onReady = { log.info("wireless bootstrap accepted by the iPhone; waiting for the Wi-Fi handoff") },
+-                onProgress = { log.debug("wireless $it") },
++                onProgress = { log.info("wireless $it") },
+             )
+             if (!stopped) {
+                 when (result.terminal) {
+@@ -118,6 +125,8 @@ class WirelessBootstrap(private val server: CarPlayServer) : Closeable {
+         } catch (error: Exception) {
+             if (!stopped) log.warn("wireless bootstrap failed: {}", error.message)
+         } finally {
++            bridgeProcess?.close()
++            bridgeProcess = null
+             running = false
+         }
+     }
+diff --git a/web/check.mjs b/web/check.mjs
+index 77a5d73..ea5d54d 100644
+--- a/web/check.mjs
++++ b/web/check.mjs
+@@ -70,3 +70,22 @@ assert.deepEqual(messages.pop().contacts, [], 'Release every contact, including
+ controller.detach();
+ assert.equal(listeners.size, 0);
+ console.log('Viewer input check passed: keyboard isolation, native controls, portrait/landscape coordinates, multi-touch, and release.');
++
++const clockSource = readFileSync(new URL('./src/audio-clock.ts', import.meta.url), 'utf8');
++const clockJs = ts.transpileModule(clockSource, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText;
++const { audioStartTime } = await import(`data:text/javascript;base64,${Buffer.from(clockJs).toString('base64')}`);
++// Model AAC arriving in half-second network bursts: playback must remain contiguous.
++let nextAudio = 0;
++const duration = 1024 / 48000;
++for (let packet = 0; packet < 480; packet++) {
++  const arrival = Math.floor(packet / 24) * 24 * duration;
++  const start = audioStartTime(arrival, nextAudio, 'media');
++  assert.notEqual(start, null);
++  if (packet > 0) assert.ok(Math.abs(start - nextAudio) < 1e-9, 'Network bursts must not insert gaps or overlap');
++  nextAudio = start + duration;
++}
++assert.equal(audioStartTime(10, 9.9, 'media'), 10.65, 'Refill after a real underrun');
++assert.equal(audioStartTime(10, 10.08, 'media'), 10.08, 'Low remaining buffer must not shift scheduled audio');
++assert.equal(audioStartTime(10, 0, 'speechRecognition'), 10.12, 'Keep speech latency low');
++assert.equal(audioStartTime(10, 12.5, 'media'), null, 'Bound backlog without overlapping scheduled audio');
++console.log('Audio jitter checks passed: burst continuity, underrun recovery, speech latency, and backlog bound.');
+diff --git a/web/src/audio.ts b/web/src/audio.ts
+index bfcc2da..3a97d23 100644
+--- a/web/src/audio.ts
++++ b/web/src/audio.ts
+@@ -1,4 +1,5 @@
+ import { AudioCodec, type AudioConfigMessage, type AudioPacketMessage } from './protocol';
++import { audioStartTime } from './audio-clock';
+ 
+ interface StreamState {
+   codec: number;
+@@ -10,9 +11,6 @@ interface StreamState {
+   gain: GainNode;
+ }
+ 
+-const MIN_LATENCY_SECONDS = 0.12;
+-const MAX_LATENCY_SECONDS = 0.35;
+-
+ /** Decodes and plays CarPlay audio streams (AAC-LC, Opus, LPCM) via Web Audio. */
+ export class AudioEngine {
+   private readonly context: AudioContext;
+@@ -185,14 +183,14 @@ export class AudioEngine {
+ 
+   private schedule(state: StreamState, buffer: AudioBuffer): void {
+     const now = this.context.currentTime;
+-    if (state.nextPlayTime < now + MIN_LATENCY_SECONDS || state.nextPlayTime > now + MAX_LATENCY_SECONDS) {
+-      state.nextPlayTime = now + MIN_LATENCY_SECONDS;
+-    }
++    const startTime = audioStartTime(now, state.nextPlayTime, state.name);
++    if (startTime === null) return;
+     const source = this.context.createBufferSource();
+     source.buffer = buffer;
+     source.connect(state.gain);
+-    source.start(state.nextPlayTime);
+-    state.nextPlayTime += buffer.duration;
++    source.onended = () => source.disconnect();
++    source.start(startTime);
++    state.nextPlayTime = startTime + buffer.duration;
+   }
+ }
+ 

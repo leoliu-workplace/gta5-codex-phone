@@ -6,6 +6,10 @@ param(
     [string]$GameDir,
     [string]$Codex,
     [string]$ScriptHookZip,
+    [ValidateSet('Douyin','CarPlay','Model3')]
+    [string[]]$Extras,
+    [string]$PlayPortRoot,
+    [string]$Renderer,
     [switch]$BuildOnly
 )
 
@@ -63,6 +67,13 @@ if ($Mode -eq 'Install') {
     if ($vc.Installed -ne 1 -or $vc.Major -lt 14) {
         Install-Package 'Microsoft.VCRedist.2015+.x64'
     }
+    if (!$BuildOnly -and ($Extras -contains 'Douyin' -or $Extras -contains 'CarPlay')) {
+        Push-Location $PSScriptRoot
+        try {
+            & $pythonPath -c 'from extras.install import webview_runtime; import sys; sys.exit(not webview_runtime())'
+            if ($LASTEXITCODE -ne 0) { Install-Package 'Microsoft.EdgeWebView2Runtime' }
+        } finally { Pop-Location }
+    }
 }
 if (-not $pythonPath) {
     throw 'Windows x64 Python 3.10-3.12 is missing. Run this script with -Mode Install to install prerequisites.'
@@ -71,9 +82,12 @@ if (-not $pythonPath) {
 $arguments = @((Join-Path $PSScriptRoot 'setup_gta.py'), $Mode.ToLowerInvariant())
 if ($GameDir) { $arguments += @('--game-dir', $GameDir) }
 if ($Codex -and $Mode -ne 'Launch') { $arguments += @('--codex', $Codex) }
+if ($Extras -and $Mode -ne 'Launch') { $arguments += '--extras'; $arguments += @($Extras | ForEach-Object { $_.ToLowerInvariant() }) }
+if ($PlayPortRoot -and $Mode -ne 'Launch') { $arguments += @('--playport-root', $PlayPortRoot) }
 if ($Mode -eq 'Install') {
     if ($ScriptHookZip) { $arguments += @('--script-hook-zip', $ScriptHookZip) }
     if ($BuildOnly) { $arguments += '--build-only' }
+    if ($Renderer) { $arguments += @('--renderer', $Renderer) }
 }
 if ($Mode -eq 'Doctor') {
     Write-Host "Visual C++ x64 v14 installed: $($vc.Installed -eq 1 -and $vc.Major -ge 14)"

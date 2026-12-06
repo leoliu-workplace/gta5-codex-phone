@@ -1,0 +1,21 @@
+diff --git a/server/src/main/kotlin/com/playport/server/ServerConfig.kt b/server/src/main/kotlin/com/playport/server/ServerConfig.kt
+index f4486ea..f1823cf 100644
+--- a/server/src/main/kotlin/com/playport/server/ServerConfig.kt
++++ b/server/src/main/kotlin/com/playport/server/ServerConfig.kt
+@@ -25,14 +25,14 @@ data class ServerConfig(
+     val mfiRemoteToken: String? = null,
+     val wireless: Boolean = false,
+     val wifiSsid: String? = null,
+-    val wifiPassphrase: String? = null,
++    val wifiPassphrase: String? = System.getenv("GTA_PLAYPORT_WIFI_PASSPHRASE"),
+     val wifiChannel: Int = 0,
+     val wifiSecurity: Iap2WirelessSecurity = Iap2WirelessSecurity.WPA_WPA2,
+     val bluetoothDeviceAddress: String? = null,
+     val bluetoothBridge: Path? = null,
+     val mdns: String = "auto",
+     val insecureHttp: Boolean = false,
+-    val accessToken: String = generateToken(),
++    val accessToken: String = System.getenv("GTA_PLAYPORT_BROWSER_TOKEN") ?: generateToken(),
+ ) {
+     val mfiDirectory: Path get() = identityDir.resolve("offline-mfi")
+ 
