@@ -20,12 +20,25 @@ Claude Code 自动入口是 [CLAUDE.md](CLAUDE.md)。其他助手也可直接读
 ## 换电脑后继续开发
 
 1. 在新电脑拉取本仓库的 `main`，用 Codex 打开仓库目录。运行 `.\bootstrap.ps1 -Mode Doctor -Extras Douyin,CarPlay,Model3`，重新检测 GTA V 传承版、工具链和选装模块。Codex 和抖音在新电脑上重新登录，iPhone 在新接收器上重新配对。
-2. 如需迁移自己的 CarPlay 配件身份，从旧电脑 PlayPort 的身份目录找到 `identity.pk8` 和 `certificate.p7b`，用 U 盘或两台电脑直连把它们复制到新电脑。
-3. 把这两个文件放进新电脑 PlayPort 接收器的 `identity/offline-mfi/`。如果按本项目文档把接收器装在 `.local/playport`，安装时就把这个目录传给 `-PlayPortRoot`。重新配对后进故事模式验证。配件凭据和配对记录保存在各自的本机目录。 [CarPlay 安装与配对](docs/CARPLAY.md)
+2. 从旧电脑用 U 盘或直连带来 `CarPlay-identity.zip`，也可以直接带来原来的两个文件。先按文档准备好新电脑的 PlayPort 接收器。用支持 AES 加密 ZIP 的解压工具在本机打开压缩包，并在工具的密码提示中输入密码。 [PlayPort 构建步骤](docs/CARPLAY.md#准备-windows-接收器)
+3. 将 `identity.pk8` 和 `certificate.p7b` 直接解压到 **PlayPort 接收器根目录下的 `identity/offline-mfi/`**。按本项目文档的目录安装时，两份文件应与下面的路径完全一致。
+
+   ```text
+   .local/playport/identity/offline-mfi/identity.pk8
+   .local/playport/identity/offline-mfi/certificate.p7b
+   ```
+
+4. 在项目根目录运行下列命令。接收器装在别处时，把 `$receiver` 改成实际路径。先按文档完成蓝牙和 Wi-Fi 配置，再执行启动命令。iPhone 确认配对后，在 GTA V 传承版故事模式打开 iFruit → CarPlay，检查画面和声音。 [iPhone 首次连接](docs/CARPLAY.md#第一次连接)
+
+   ```powershell
+   $receiver = Join-Path $PWD '.local\playport'
+   .\bootstrap.ps1 -Mode Install -Extras CarPlay -PlayPortRoot $receiver
+   & (Join-Path $receiver 'windows\start-playport.ps1')
+   ```
 
 可直接发给新电脑上的 Codex
 
-> 先读 AGENTS.md 和 README 的「换电脑后继续开发」。检测我的 GTA V 传承版位置和依赖，按文档安装我选的模块。若我已经在本机恢复 CarPlay 配件身份，检查两个文件是否就位，保持文件内容和密码在本机。完成后启动故事模式，验证已有功能，再继续开发。
+> 先读 AGENTS.md 和 README 的「换电脑后继续开发」。检测 GTA V 传承版和依赖，按文档准备 PlayPort。检查 `identity.pk8` 与 `certificate.p7b` 都在实际接收器的 `identity/offline-mfi/` 下，运行安装和启动命令。配对完成后在故事模式验证 CarPlay，再继续开发。ZIP、配件凭据和密码均留在本机。
 
 ## 自己安装
 
