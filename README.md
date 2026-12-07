@@ -17,6 +17,16 @@
 
 Claude Code 自动入口是 [CLAUDE.md](CLAUDE.md)。其他助手也可直接读取 [AGENTS.md](AGENTS.md)。游戏电话和车机实际使用 **Codex CLI 的实时语音服务**，用 Claude 或豆包安装时也需要用户自己的 Codex 登录。
 
+## 换电脑后继续开发
+
+1. 在新电脑拉取本仓库的 `main`，用 Codex 打开仓库目录。运行 `.\bootstrap.ps1 -Mode Doctor -Extras Douyin,CarPlay,Model3`，重新检测 GTA V 传承版、工具链和选装模块。Codex 和抖音在新电脑上重新登录，iPhone 在新接收器上重新配对。
+2. 如需迁移自己的 CarPlay 配件身份，从旧电脑 PlayPort 的身份目录找到 `identity.pk8` 和 `certificate.p7b`，用 U 盘或两台电脑直连把它们复制到新电脑。
+3. 把这两个文件放进新电脑 PlayPort 接收器的 `identity/offline-mfi/`。如果按本项目文档把接收器装在 `.local/playport`，安装时就把这个目录传给 `-PlayPortRoot`。重新配对后进故事模式验证。配件凭据和配对记录保存在各自的本机目录。 [CarPlay 安装与配对](docs/CARPLAY.md)
+
+可直接发给新电脑上的 Codex
+
+> 先读 AGENTS.md 和 README 的「换电脑后继续开发」。检测我的 GTA V 传承版位置和依赖，按文档安装我选的模块。若我已经在本机恢复 CarPlay 配件身份，检查两个文件是否就位，保持文件内容和密码在本机。完成后启动故事模式，验证已有功能，再继续开发。
+
 ## 自己安装
 
 在解压后的项目目录打开 PowerShell。先选要用的模块。只安装原来的手机 Codex 时省略 `-Extras`。
