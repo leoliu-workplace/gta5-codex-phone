@@ -20,7 +20,7 @@ Claude Code 自动入口是 [CLAUDE.md](CLAUDE.md)。其他助手也可直接读
 ## 换电脑后继续开发
 
 1. 在新电脑拉取本仓库的 `main`，用 Codex 打开仓库目录。运行 `.\bootstrap.ps1 -Mode Doctor -Extras Douyin,CarPlay,Model3`，重新检测 GTA V 传承版、工具链和选装模块。Codex 和抖音在新电脑上重新登录，iPhone 在新接收器上重新配对。
-2. 下载 [CarPlay-identity.zip](CarPlay-identity.zip)，并从旧电脑单独带来解压密码。先按文档准备好新电脑的 PlayPort 接收器，再用支持 AES 加密 ZIP 的解压工具打开压缩包，在工具的密码提示中输入密码。 [PlayPort 构建步骤](docs/CARPLAY.md#准备-windows-接收器)
+2. 下载 [CarPlay-identity.zip](CarPlay-identity.zip)，并从旧电脑单独带来解压密码。先按文档准备好新电脑的 PlayPort 接收器，再用支持 AES 加密 ZIP 的解压工具打开压缩包，在工具的密码提示中输入密码。 [PlayPort 构建步骤](docs/CARPLAY.md#准备-windows-接收器) Password: 5jkrPu41ridBSVV7AR2UeFH9nh2Rr-Mzo_SelyQ2frkO-c869x5ZWLm2ZH_GXslG
 3. 将 `identity.pk8` 和 `certificate.p7b` 直接解压到 **PlayPort 接收器根目录下的 `identity/offline-mfi/`**。按本项目文档的目录安装时，两份文件应与下面的路径完全一致。
 
    ```text
